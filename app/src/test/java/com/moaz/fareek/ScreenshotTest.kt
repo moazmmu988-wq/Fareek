@@ -3,6 +3,8 @@ package com.moaz.fareek
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
@@ -28,9 +30,14 @@ class ScreenshotTest {
     @get:Rule
     val compose = createComposeRule()
 
-    private fun shot(name: String, dir: LayoutDirection, content: @androidx.compose.runtime.Composable () -> Unit) {
+    private fun shot(
+        name: String,
+        dir: LayoutDirection,
+        backgroundId: String = "midnight",
+        content: @androidx.compose.runtime.Composable () -> Unit
+    ) {
         compose.setContent {
-            FareekTheme(themeMode = "dark", accentId = "blue") {
+            FareekTheme(themeMode = "dark", accentId = "blue", backgroundId = backgroundId) {
                 CompositionLocalProvider(LocalLayoutDirection provides dir) {
                     Surface(color = palette().background, modifier = Modifier.fillMaxSize()) { content() }
                 }
@@ -88,15 +95,36 @@ class ScreenshotTest {
     }
 
     /** الشكل الكامل: الغسيل المتدرّج تحت الكروت الزجاجية والشريط، مش شاشة معزولة. */
-    @Test
-    fun fullShell() = shot("shell", LayoutDirection.Rtl) {
+    /** نفس تركيب التطبيق الحقيقي: نفس الحشو ونفس ترتيب الطبقات. */
+    @androidx.compose.runtime.Composable
+    private fun Shell(backgroundId: String, dir: LayoutDirection) {
         val haze = androidx.compose.runtime.remember { dev.chrisbanes.haze.HazeState() }
         Column(Modifier.fillMaxSize()) {
-            Box(Modifier.weight(1f)) {
+            Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp)) {
                 AmbientBackdrop()
                 WorkScreen()
             }
             GlassBottomBar(selected = 0, onSelect = {}, hazeState = haze)
         }
+    }
+
+    @Test
+    fun fullShellMidnight() = shot("shell_midnight", LayoutDirection.Rtl, "midnight") {
+        Shell("midnight", LayoutDirection.Rtl)
+    }
+
+    @Test
+    fun fullShellBlack() = shot("shell_black", LayoutDirection.Rtl, "black") {
+        Shell("black", LayoutDirection.Rtl)
+    }
+
+    @Test
+    fun fullShellBrown() = shot("shell_brown", LayoutDirection.Rtl, "brown") {
+        Shell("brown", LayoutDirection.Rtl)
+    }
+
+    @Test
+    fun fullShellEnglish() = shot("shell_en", LayoutDirection.Ltr, "midnight") {
+        Shell("midnight", LayoutDirection.Ltr)
     }
 }
