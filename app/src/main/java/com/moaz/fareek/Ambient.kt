@@ -43,7 +43,7 @@ fun AmbientBackdrop(modifier: Modifier = Modifier) {
         label = "drift"
     )
 
-    val bgId = UiPrefs.background(ctx)
+    val bgId = LocalBackgroundId.current
     Canvas(modifier.fillMaxSize()) {
         val base = Color(0xFF08090E)
         val warmBase = Color(0xFF271F12)

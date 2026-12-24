@@ -115,6 +115,9 @@ object Tokens {
 
 val LocalPalette = staticCompositionLocalOf { Tokens.Dark }
 
+/** الخلفية المختارة، عشان الغسيل والبالِت يفضلوا متطابقين. */
+val LocalBackgroundId = staticCompositionLocalOf { "midnight" }
+
 val FareekTypography = Typography(
     displaySmall = TextStyle(fontSize = 28.sp, lineHeight = 34.sp, fontWeight = FontWeight.SemiBold),
     headlineSmall = TextStyle(fontSize = 22.sp, lineHeight = 28.sp, fontWeight = FontWeight.SemiBold),
@@ -158,7 +161,7 @@ fun FareekTheme(
             error = palette.error
         )
     }
-    CompositionLocalProvider(LocalPalette provides palette) {
+    CompositionLocalProvider(LocalPalette provides palette, LocalBackgroundId provides backgroundId) {
         MaterialTheme(
             colorScheme = scheme,
             typography = FareekTypography,
