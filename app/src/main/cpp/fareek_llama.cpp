@@ -128,3 +128,33 @@ extern "C" JNIEXPORT jlong JNICALL
 Java_com_moaz_fareek_LocalBrain_nativeLastMillis(JNIEnv *, jobject) {
     return (jlong) g_last_ms;
 }
+
+extern "C" JNIEXPORT jstring JNICALL
+Java_com_moaz_fareek_LocalBrain_nativeFormatChat(JNIEnv * env, jobject, jstring jsystem, jstring juser) {
+    if (g_model == nullptr) return env->NewStringUTF("");
+
+    const char * sraw = env->GetStringUTFChars(jsystem, nullptr);
+    const char * uraw = env->GetStringUTFChars(juser, nullptr);
+    std::string sys = sraw ? std::string(sraw) : std::string();
+    std::string usr = uraw ? std::string(uraw) : std::string();
+    if (sraw) env->ReleaseStringUTFChars(jsystem, sraw);
+    if (uraw) env->ReleaseStringUTFChars(juser, uraw);
+
+    const char * tmpl = llama_model_chat_template(g_model, nullptr);
+    if (tmpl == nullptr) return env->NewStringUTF("");
+
+    llama_chat_message msgs[2];
+    msgs[0].role = "system";
+    msgs[0].content = sys.c_str();
+    msgs[1].role = "user";
+    msgs[1].content = usr.c_str();
+
+    std::vector<char> buf(sys.size() + usr.size() + 2048);
+    int32_t n = llama_chat_apply_template(tmpl, msgs, 2, true, buf.data(), (int32_t) buf.size());
+    if (n > (int32_t) buf.size()) {
+        buf.resize((size_t) n + 1);
+        n = llama_chat_apply_template(tmpl, msgs, 2, true, buf.data(), (int32_t) buf.size());
+    }
+    if (n <= 0) return env->NewStringUTF("");
+    return env->NewStringUTF(std::string(buf.data(), (size_t) n).c_str());
+}

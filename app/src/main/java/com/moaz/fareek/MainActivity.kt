@@ -423,6 +423,7 @@ private fun ModelRow(
                 RadioButton(selected = selected, onClick = onSelect)
                 Column(Modifier.weight(1f)) {
                     Text(spec.label, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Text(spec.speedNote, color = Blue, fontSize = 10.sp)
                     Text(
                         "${spec.fileName} • ${OutputFiles.human(spec.bytes)}" + if (downloaded) " • متحمّل ✓" else "",
                         color = if (downloaded) Accent else Dim, fontSize = 10.sp, fontFamily = FontFamily.Monospace

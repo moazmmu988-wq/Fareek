@@ -17,7 +17,14 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.util.Locale
 
-data class ModelSpec(val id: String, val label: String, val fileName: String, val url: String, val bytes: Long)
+data class ModelSpec(
+    val id: String,
+    val label: String,
+    val fileName: String,
+    val url: String,
+    val bytes: Long,
+    val speedNote: String
+)
 
 data class BrainState(
     val enabled: Boolean = false,
@@ -47,23 +54,34 @@ object LocalBrain {
     val MODELS = listOf(
         ModelSpec(
             id = "1.7b",
-            label = "Qwen3 1.7B (أقوى)",
+            label = "Qwen3 1.7B (أذكى)",
             fileName = "Qwen3-1.7B-Q4_K_M.gguf",
             url = "https://huggingface.co/unsloth/Qwen3-1.7B-GGUF/resolve/main/Qwen3-1.7B-Q4_K_M.gguf",
-            bytes = 1_107_409_472L
+            bytes = 1_107_409_472L,
+            speedNote = "أذكى واحد، وأبطأهم"
+        ),
+        ModelSpec(
+            id = "1b",
+            label = "Llama 3.2 1B (متوازن)",
+            fileName = "Llama-3.2-1B-Instruct-Q4_K_M.gguf",
+            url = "https://huggingface.co/unsloth/Llama-3.2-1B-Instruct-GGUF/resolve/main/Llama-3.2-1B-Instruct-Q4_K_M.gguf",
+            bytes = 807_694_368L,
+            speedNote = "أسرع من 1.7B بحوالي الضعف"
         ),
         ModelSpec(
             id = "0.6b",
-            label = "Qwen3 0.6B (أخف وأسرع)",
+            label = "Qwen3 0.6B (أسرع)",
             fileName = "Qwen3-0.6B-Q4_K_M.gguf",
             url = "https://huggingface.co/unsloth/Qwen3-0.6B-GGUF/resolve/main/Qwen3-0.6B-Q4_K_M.gguf",
-            bytes = 396_705_472L
+            bytes = 396_705_472L,
+            speedNote = "الأسرع والأخف"
         )
     )
 
     external fun nativeLoad(path: String): Boolean
     external fun nativeReady(): Boolean
     external fun nativeGenerate(prompt: String, maxTokens: Int, threads: Int, nCtx: Int): String
+    external fun nativeFormatChat(system: String, user: String): String
     external fun nativeLastTokens(): Int
     external fun nativeLastMillis(): Long
     external fun nativeFree()
@@ -256,7 +274,13 @@ object LocalBrain {
             append("{\"action\":\"FAIL\",\"reason\":\"...\"}\n")
             append("رد بـJSON بس.")
         }
-        val prompt = "<|im_start|>system\n$sys<|im_end|>\n<|im_start|>user\n$user<|im_end|>\n<|im_start|>assistant\n"
+        val templated = try {
+            nativeFormatChat(sys, user)
+        } catch (e: Exception) {
+            ""
+        }
+        val prompt = if (templated.isNotBlank()) templated
+        else "<|im_start|>system\n$sys<|im_end|>\n<|im_start|>user\n$user<|im_end|>\n<|im_start|>assistant\n"
         return try {
             withTimeout(120_000) {
                 withContext(Dispatchers.Default) { nativeGenerate(prompt, maxTokens, 4, 2048) }
