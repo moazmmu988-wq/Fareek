@@ -69,7 +69,7 @@ for f in files:
     for i, line in enumerate(lines, 1):
         if line.startswith("import "):
             if line in seen:
-                warnings.append(f"{rel}:{i}: استيراد مكرر {line.strip()}")
+                errors.append(f"{rel}:{i}: استيراد مكرر {line.strip()} — بيكسر الكومبايل")
             seen.add(line)
 
 print(f"ملفات Kotlin: {len(files)}")
