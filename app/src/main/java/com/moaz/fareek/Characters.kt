@@ -178,10 +178,10 @@ private fun DrawScope.drawHuman(role: AgentRole, pose: AgentPose, phase: Float) 
 
     // حزام عند الوسط
     drawRoundRect(
-        color = Color(0xFF241F2A),
-        topLeft = Offset(u * 0.398f, top + u * 0.458f),
-        size = Size(u * 0.204f, u * 0.020f),
-        cornerRadius = CornerRadius(u * 0.006f)
+        color = accent.copy(alpha = 0.75f),
+        topLeft = Offset(u * 0.398f, top + u * 0.456f),
+        size = Size(u * 0.204f, u * 0.018f),
+        cornerRadius = CornerRadius(u * 0.005f)
     )
 
     // ============ الرقبة ============
@@ -200,8 +200,44 @@ private fun DrawScope.drawHuman(role: AgentRole, pose: AgentPose, phase: Float) 
         drawLine(Ink, from, elbow, u * 0.070f, StrokeCap.Round)            // حد الكم
         drawLine(cloth, from, elbow, u * 0.056f, StrokeCap.Round)          // كم
         drawLine(Skin, elbow, hand, u * 0.048f, StrokeCap.Round)           // دراع
-        drawOval(Skin, topLeft = Offset(hand.x - u * 0.030f, hand.y - u * 0.034f), size = Size(u * 0.060f, u * 0.068f))
-        drawOval(Ink, topLeft = Offset(hand.x - u * 0.030f, hand.y - u * 0.034f), size = Size(u * 0.060f, u * 0.068f), style = Stroke(u * 0.007f))
+        // كف + إبهام + لمحة صوابع، عشان الدراع تنتهي بإيد مش قرص
+        val dx = hand.x - elbow.x
+        val dy = hand.y - elbow.y
+        val len = kotlin.math.hypot(dx, dy).coerceAtLeast(1f)
+        val ux = dx / len
+        val uy = dy / len
+        val palm = Offset(hand.x + ux * u * 0.012f, hand.y + uy * u * 0.012f)
+        drawOval(
+            Skin,
+            topLeft = Offset(palm.x - u * 0.030f, palm.y - u * 0.026f),
+            size = Size(u * 0.060f, u * 0.052f)
+        )
+        // إبهام على الجنب
+        drawLine(
+            Skin,
+            start = Offset(palm.x - uy * u * 0.026f, palm.y + ux * u * 0.026f),
+            end = Offset(palm.x - uy * u * 0.040f + ux * u * 0.016f, palm.y + ux * u * 0.040f + uy * u * 0.016f),
+            strokeWidth = u * 0.020f,
+            cap = StrokeCap.Round
+        )
+        // صوابع: تلات خطوط قصيرة على حرف الكف
+        repeat(3) { i ->
+            val off = (i - 1) * u * 0.016f
+            drawLine(
+                Skin,
+                start = Offset(palm.x + ux * u * 0.018f - uy * off, palm.y + uy * u * 0.018f + ux * off),
+                end = Offset(palm.x + ux * u * 0.036f - uy * off, palm.y + uy * u * 0.036f + ux * off),
+                strokeWidth = u * 0.013f,
+                cap = StrokeCap.Round
+            )
+        }
+        // حد خفيف حوالين الكف
+        drawOval(
+            Ink,
+            topLeft = Offset(palm.x - u * 0.030f, palm.y - u * 0.026f),
+            size = Size(u * 0.060f, u * 0.052f),
+            style = Stroke(u * 0.006f)
+        )
     }
 
     when (pose) {
@@ -212,7 +248,7 @@ private fun DrawScope.drawHuman(role: AgentRole, pose: AgentPose, phase: Float) 
         }
         AgentPose.THINKING -> {
             // يمين: مرفق لتحت وإيد عند الدقن. شمال: مسنودة على الوسط.
-            arm(shoulderR, pt(0.690f, 0.368f), pt(0.588f, 0.246f + breath / u))
+            arm(shoulderR, pt(0.690f, 0.368f), pt(0.566f, 0.262f + breath / u))
             arm(shoulderL, pt(0.322f, 0.392f), pt(0.432f, 0.436f))
         }
         AgentPose.TYPING -> {
