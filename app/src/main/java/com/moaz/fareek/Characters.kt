@@ -225,9 +225,9 @@ private fun DrawScope.drawHuman(role: AgentRole, pose: AgentPose, phase: Float) 
             val off = (i - 1) * u * 0.016f
             drawLine(
                 Skin,
-                start = Offset(palm.x + ux * u * 0.018f - uy * off, palm.y + uy * u * 0.018f + ux * off),
-                end = Offset(palm.x + ux * u * 0.036f - uy * off, palm.y + uy * u * 0.036f + ux * off),
-                strokeWidth = u * 0.013f,
+                start = Offset(palm.x + ux * u * 0.014f - uy * off, palm.y + uy * u * 0.014f + ux * off),
+                end = Offset(palm.x + ux * u * 0.028f - uy * off, palm.y + uy * u * 0.028f + ux * off),
+                strokeWidth = u * 0.012f,
                 cap = StrokeCap.Round
             )
         }
@@ -319,11 +319,14 @@ private fun DrawScope.drawHuman(role: AgentRole, pose: AgentPose, phase: Float) 
         }
         AgentRole.CODER -> {
             // كابوشة مرفوعة حوالين الراس: بيدي صورة ظلية مختلفة تماماً
-            drawOval(
+            drawArc(
                 color = clothDark,
+                startAngle = 150f,
+                sweepAngle = 240f,
+                useCenter = false,
                 topLeft = Offset(u * 0.5f - rx - u * 0.020f, headCy - ry - u * 0.018f),
                 size = Size((rx + u * 0.020f) * 2f, (ry + u * 0.018f) * 2f),
-                style = Stroke(width = u * 0.030f)
+                style = Stroke(width = u * 0.032f, cap = StrokeCap.Round)
             )
             // غرة صغيرة باينة جوه الكابوشة
             drawArc(
