@@ -85,7 +85,25 @@ object OutputFiles {
         return out
     }
 
-    private fun sanitize(name: String): String {
+    /** بيمنع إن ملفين ياخدوا نفس الاسم. */
+    internal fun uniqueNames(names: List<String>): List<String> {
+        val used = HashSet<String>()
+        val out = ArrayList<String>()
+        for (n in names) {
+            var name = n
+            var k = 2
+            while (used.contains(name)) {
+                val dot = n.lastIndexOf('.')
+                name = if (dot > 0) n.substring(0, dot) + "-$k" + n.substring(dot) else "$n-$k"
+                k++
+            }
+            used.add(name)
+            out.add(name)
+        }
+        return out
+    }
+
+    internal fun sanitize(name: String): String {
         var n = name.replace('\\', '/').trim()
         while (n.startsWith("/")) n = n.substring(1)
         n = n.split("/").filter { it.isNotBlank() && it != ".." && it != "." }.joinToString("/")
@@ -100,16 +118,9 @@ object OutputFiles {
 
         val blocks = parseBlocks(code)
         val written = ArrayList<File>()
-        val used = HashSet<String>()
-        for (b in blocks) {
-            var name = b.name
-            var k = 2
-            while (used.contains(name)) {
-                val dot = b.name.lastIndexOf('.')
-                name = if (dot > 0) b.name.substring(0, dot) + "-$k" + b.name.substring(dot) else "${b.name}-$k"
-                k++
-            }
-            used.add(name)
+        val names = uniqueNames(blocks.map { it.name })
+        for ((i, b) in blocks.withIndex()) {
+            val name = names[i]
             val f = File(dir, name)
             f.parentFile?.mkdirs()
             f.writeText(b.body)
@@ -137,7 +148,7 @@ object OutputFiles {
         )
 
         val zip = File(base, "fareek-$s.zip")
-        zipFiles(dir, written + report, zip)
+        zipInto(dir, written + report, zip)
 
         return RunOut(
             dir = dir.absolutePath,
@@ -147,7 +158,7 @@ object OutputFiles {
         )
     }
 
-    private fun zipFiles(dir: File, files: List<File>, out: File) {
+    internal fun zipInto(dir: File, files: List<File>, out: File) {
         ZipOutputStream(BufferedOutputStream(FileOutputStream(out))).use { zos ->
             for (f in files) {
                 val entry = ZipEntry(f.relativeTo(dir).path)

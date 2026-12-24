@@ -9,8 +9,6 @@ import kotlinx.coroutines.delay
  */
 object BrainNavigator {
 
-    private val allowed = setOf("TAP", "SET_TEXT", "WAIT", "DONE", "FAIL")
-
     suspend fun run(
         ctx: Context,
         goal: String,
@@ -27,14 +25,16 @@ object BrainNavigator {
             val tree = Nodes.brainTree()
             if (tree.nodes.isEmpty()) throw AdapterException("مفيش شجرة شاشة مقروءة. الخدمة شغالة؟")
 
+            if (!FareekService.isRunning()) throw AdapterException("خدمة إمكانية الوصول اتقفلت في نص الشغل.")
+
             val json = LocalBrain.decide(goal, tree.text, history)
                 ?: throw AdapterException("الدماغ المحلي مردّش JSON مفهوم. جرّب تقفله وتشتغل بالطريقة العادية.")
 
-            val action = json.optString("action", "").uppercase()
-            if (action !in allowed) {
-                throw AdapterException("الدماغ طلب خطوة مش مسموحة: «$action». وقفت.")
-            }
-            val nodeIdx = if (json.has("node")) json.optInt("node", -1) else -1
+            val parsed = ActionParser.parse(json.toString())
+                ?: throw AdapterException("الدماغ طلب خطوة مش مسموحة أو مش مفهومة. وقفت.")
+
+            val action = parsed.type
+            val nodeIdx = parsed.node
 
             val sp = LocalBrain.state.value
             val speed = if (sp.lastMillis > 0) String.format(java.util.Locale.US, " • %d مللي، %.1f توكن/ث", sp.lastMillis, sp.tokPerSec) else ""
@@ -55,8 +55,7 @@ object BrainNavigator {
                 "SET_TEXT" -> {
                     val node = tree.nodes.getOrNull(nodeIdx)
                         ?: throw AdapterException("الدماغ طلب SET_TEXT على عنصر مش موجود (#$nodeIdx).")
-                    val text = json.optString("text", "")
-                    val value = if (text == "@PROMPT") promptText else text
+                    val value = if (parsed.text == "@PROMPT") promptText else parsed.text
                     val ok = Nodes.setText(node, value)
                     log("دماغ [$step]: SET_TEXT #$nodeIdx (${value.length} حرف) ${if (ok) "✓" else "✗"}$speed")
                     delay(400)
@@ -70,8 +69,7 @@ object BrainNavigator {
                     return
                 }
                 "FAIL" -> {
-                    val reason = json.optString("reason", "مفيش سبب")
-                    throw AdapterException("الدماغ وقف: $reason")
+                    throw AdapterException("الدماغ وقف: ${parsed.reason.ifBlank { "مفيش سبب" }}")
                 }
             }
             history.add("$action${if (nodeIdx >= 0) "#$nodeIdx" else ""}")

@@ -28,6 +28,9 @@ jobs:
           git clone --depth 1 --branch v1.2.0 https://github.com/ggml-org/llama.cpp app/src/main/cpp/llama.cpp
           ls app/src/main/cpp/llama.cpp | head
 
+      - name: Unit tests
+        run: gradle :app:testDebugUnitTest --no-daemon --stacktrace
+
       - name: Build release APK
         run: gradle :app:assembleRelease --no-daemon --stacktrace
 

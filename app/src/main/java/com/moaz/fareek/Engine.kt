@@ -100,6 +100,7 @@ object Engine {
                 val maxRounds = _state.value.maxRounds
 
                 while (round < maxRounds) {
+                    if (!FareekService.isRunning()) error("خدمة إمكانية الوصول اتقفلت في نص الشغل. شغّلها وابدأ تاني.")
                     round++
                     _state.value = _state.value.copy(round = round, phase = Phase.CODING, status = "جولة $round: بكتب")
                     log("— جولة $round: ببعت للمبرمج ${coder.displayName}")
@@ -116,14 +117,22 @@ object Engine {
                     _state.value = _state.value.copy(review = review)
                     log("رأي المراجع: ${review.take(100).replace("\n", " ")}…")
 
-                    if (passed(review)) {
-                        log("المراجع عدّى الكود ✅")
-                        saveFiles(appCtx, task, code)
-                        _state.value = _state.value.copy(running = false, phase = Phase.DONE, status = "خلصنا: الكود عدّى المراجعة")
-                        return@launch
+                    when (LoopRules.afterReview(round, maxRounds, Verdict.passed(review))) {
+                        LoopDecision.PASS -> {
+                            log("المراجع عدّى الكود ✅")
+                            saveFiles(appCtx, task, code)
+                            _state.value = _state.value.copy(running = false, phase = Phase.DONE, status = "خلصنا: الكود عدّى المراجعة")
+                            return@launch
+                        }
+                        LoopDecision.FIX -> {
+                            log("المراجع رفض الكود، هرجّع الملاحظات للمبرمج")
+                            prompt = fixPrompt(task, code, review)
+                        }
+                        LoopDecision.EXHAUSTED -> {
+                            log("ده آخر جولة، والمراجع لسه رافض.")
+                            round = maxRounds
+                        }
                     }
-                    log("المراجع رفض الكود، هرجّع الملاحظات للمبرمج")
-                    prompt = fixPrompt(task, code, review)
                 }
 
                 log("خلصت الجولات ($maxRounds) والكود لسه مش عدّي.")
@@ -163,15 +172,6 @@ object Engine {
         } catch (e: Exception) {
             log("مقدرتش أحفظ الملفات: ${e.message}")
         }
-    }
-
-    private fun passed(review: String): Boolean {
-        val t = review.lowercase()
-        if (t.contains("verdict: pass") || t.contains("verdict:pass")) return true
-        if (t.contains("verdict: fail") || t.contains("verdict:fail")) return false
-        if (t.contains("الحكم: ناجح")) return true
-        if (t.contains("الحكم: فاشل")) return false
-        return false
     }
 
     private fun coderPrompt(task: String): String = buildString {

@@ -21,4 +21,4 @@ set(GGML_NATIVE OFF CACHE BOOL "" FORCE)
 add_subdirectory(llama.cpp EXCLUDE_FROM_ALL)
 
 add_library(fareek_llama SHARED fareek_llama.cpp)
-target_link_libraries(fareek_llama PRIVATE llama)
+target_link_libraries(fareek_llama PRIVATE llama log)

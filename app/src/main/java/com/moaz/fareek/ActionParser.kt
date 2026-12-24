@@ -1,0 +1,62 @@
+package com.moaz.fareek
+
+import org.json.JSONObject
+
+/** خطوة واحدة من الدماغ المحلي. */
+data class BrainAction(val type: String, val node: Int, val text: String, val reason: String)
+
+/**
+ * بيفك JSON الخطوة بصرامة: أي حاجة غير الخمس أشكال المسموحة بترفض،
+ * وأي JSON مش سليم بيرجّع null.
+ */
+object ActionParser {
+
+    val allowed = setOf("TAP", "SET_TEXT", "WAIT", "DONE", "FAIL")
+
+    fun parse(raw: String): BrainAction? {
+        if (raw.isBlank()) return null
+        val start = raw.indexOf('{')
+        val end = raw.lastIndexOf('}')
+        if (start < 0 || end <= start) return null
+        val json = try {
+            JSONObject(raw.substring(start, end + 1))
+        } catch (e: Exception) {
+            return null
+        }
+        val type = json.optString("action", "").trim().uppercase()
+        if (type !in allowed) return null
+        val node = if (json.has("node")) json.optInt("node", -1) else -1
+        val text = json.optString("text", "")
+        val reason = json.optString("reason", "")
+        if (type == "TAP" || type == "SET_TEXT") {
+            if (node < 0) return null
+        }
+        return BrainAction(type, node, text, reason)
+    }
+}
+
+/** قواعد الحلقة، منفصلة عن الـEngine عشان تتختبر لوحدها. */
+enum class LoopDecision { PASS, FIX, EXHAUSTED }
+
+object LoopRules {
+    fun afterReview(round: Int, maxRounds: Int, passed: Boolean): LoopDecision = when {
+        passed -> LoopDecision.PASS
+        round >= maxRounds -> LoopDecision.EXHAUSTED
+        else -> LoopDecision.FIX
+    }
+}
+
+/** قراية حكم المراجع من نصه. */
+object Verdict {
+    private val passRe = Regex("verdict\\s*[:：]\\s*pass")
+    private val failRe = Regex("verdict\\s*[:：]\\s*fail")
+
+    fun passed(review: String): Boolean {
+        val t = review.lowercase()
+        if (passRe.containsMatchIn(t)) return true
+        if (failRe.containsMatchIn(t)) return false
+        if (t.contains("الحكم: ناجح")) return true
+        if (t.contains("الحكم: فاشل")) return false
+        return false
+    }
+}
