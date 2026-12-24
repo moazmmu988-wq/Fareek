@@ -2,6 +2,34 @@ package com.moaz.fareek
 
 import org.json.JSONObject
 
+/** تنضيف رد الموديل: Qwen3 بيطلّع بلوك تفكير قبل الجواب. */
+object BrainText {
+
+    fun stripThinking(raw: String): String {
+        var t = raw
+        var guard = 0
+        while (guard++ < 8) {
+            val start = t.indexOf(" thinking")
+            if (start < 0) break
+            val end = t.indexOf(" response", start)
+            if (end < 0) {
+                t = t.substring(0, start)
+                break
+            }
+            t = t.removeRange(start, end + " response".length)
+        }
+        return t.trim()
+    }
+
+    /** أول JSON object في النص، أو null. */
+    fun firstJson(raw: String): String? {
+        val start = raw.indexOf('{')
+        val end = raw.lastIndexOf('}')
+        if (start < 0 || end <= start) return null
+        return raw.substring(start, end + 1)
+    }
+}
+
 /** خطوة واحدة من الدماغ المحلي. */
 data class BrainAction(val type: String, val node: Int, val text: String, val reason: String)
 
@@ -15,11 +43,9 @@ object ActionParser {
 
     fun parse(raw: String): BrainAction? {
         if (raw.isBlank()) return null
-        val start = raw.indexOf('{')
-        val end = raw.lastIndexOf('}')
-        if (start < 0 || end <= start) return null
+        val body = BrainText.firstJson(BrainText.stripThinking(raw)) ?: return null
         val json = try {
-            JSONObject(raw.substring(start, end + 1))
+            JSONObject(body)
         } catch (e: Exception) {
             return null
         }

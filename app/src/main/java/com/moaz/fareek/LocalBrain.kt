@@ -318,10 +318,10 @@ object LocalBrain {
     }
 
     /** قرار واحد للدماغ: بيرجّع النص الخام، والتفاصيل بتتحفظ في الحالة. */
-    suspend fun rawDecide(goal: String, tree: String, history: List<String>, maxTokens: Int = 96): String {
+    suspend fun rawDecide(goal: String, tree: String, history: List<String>, maxTokens: Int = 192): String {
         if (!libOk || !nativeReady()) return ""
         val sys = "انت طبقة قرار جوه تطبيق أندرويد. بتشوف شجرة الشاشة وبتختار خطوة واحدة بس. " +
-            "ممنوع أي كلام غير JSON. ممنوع شرح. ممنوع markdown."
+            "ممنوع أي كلام غير JSON. ممنوع شرح. ممنوع markdown. /no_think"
         val user = buildString {
             append("الهدف: ").append(goal).append("\n\n")
             append("الشجرة (كل سطر: رقم: وصف):\n").append(tree.take(TREE_CHARS)).append("\n\n")
@@ -343,7 +343,10 @@ object LocalBrain {
         val prompt = if (templated.isNotBlank()) templated
         else "<|im_start|>system\n$sys<|im_end|>\n<|im_start|>user\n$user<|im_end|>\n<|im_start|>assistant\n"
         val g = generate(prompt, maxTokens)
-        return if (g.ok) g.text else ""
+        if (!g.ok) return ""
+        val cleaned = BrainText.stripThinking(g.text)
+        if (cleaned != g.text.trim()) Log.i("FareekBrain", "thinking block stripped (${g.text.length} -> ${cleaned.length})")
+        return cleaned
     }
 
     /** توليد نص عادي لدور في الفريق (مخطط/مبرمج/مراجع) لما يتحط عليه الدماغ المحلي. */
