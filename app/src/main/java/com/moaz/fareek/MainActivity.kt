@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.core.graphics.drawable.toBitmap
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -78,12 +79,14 @@ fun FareekApp() {
         TabRow(selectedTabIndex = tab, containerColor = Panel, contentColor = Accent) {
             Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text("الشغل") })
             Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text("التطبيقات") })
-            Tab(selected = tab == 2, onClick = { tab = 2 }, text = { Text("تشخيص") })
+            Tab(selected = tab == 2, onClick = { tab = 2 }, text = { Text("الدماغ") })
+            Tab(selected = tab == 3, onClick = { tab = 3 }, text = { Text("تشخيص") })
         }
         Spacer(Modifier.height(10.dp))
         when (tab) {
             0 -> WorkScreen()
             1 -> AppsScreen()
+            2 -> BrainScreen()
             else -> DebugScreen()
         }
     }
@@ -243,15 +246,31 @@ private fun WorkScreen() {
             }
             Spacer(Modifier.height(6.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                OutlinedButton(onClick = { Engine.saveNow(ctx, task) }) { Text("احفظ كملف", fontSize = 12.sp) }
-                if (state.savedCode.isNotBlank()) {
-                    Button(onClick = { openFile(ctx, state.savedCode) }) { Text("افتح الملف", fontSize = 12.sp) }
-                    Button(onClick = { shareFile(ctx, state.savedCode) }) { Text("ابعت الملف", fontSize = 12.sp) }
+                OutlinedButton(onClick = { Engine.saveNow(ctx, task) }) { Text("احفظ كملفات", fontSize = 12.sp) }
+                if (state.files.isNotEmpty()) {
+                    Button(onClick = {
+                        if (state.zipPath.isNotBlank()) shareFile(ctx, state.zipPath)
+                        else if (state.files.size == 1) shareFile(ctx, state.files[0].path)
+                        else state.files.forEach { shareFile(ctx, it.path) }
+                    }) { Text(if (state.files.size > 1) "ابعت الـZIP" else "ابعت الملف", fontSize = 12.sp) }
+                    OutlinedButton(onClick = { openFile(ctx, state.files[0].path) }) { Text("افتح الملف", fontSize = 12.sp) }
                 }
             }
-            if (state.savedCode.isNotBlank()) {
-                Text(state.savedCode, color = Dim, fontSize = 10.sp, fontFamily = FontFamily.Monospace)
-                Text(state.savedReport, color = Dim, fontSize = 10.sp, fontFamily = FontFamily.Monospace)
+            if (state.files.isNotEmpty()) {
+                Spacer(Modifier.height(6.dp))
+                Text("الملفات (${state.files.size})", color = Dim, fontSize = 11.sp)
+                state.files.forEach { f ->
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            f.name, color = Body, fontSize = 11.sp,
+                            fontFamily = FontFamily.Monospace, modifier = Modifier.weight(1f)
+                        )
+                        Text(OutputFiles.human(f.size), color = Dim, fontSize = 10.sp)
+                    }
+                }
+                if (state.zipPath.isNotBlank()) {
+                    Text(state.zipPath, color = Dim, fontSize = 9.sp, fontFamily = FontFamily.Monospace)
+                }
             }
         }
 
@@ -379,6 +398,101 @@ private fun AppsScreen() {
                 HorizontalDivider(color = Color(0xFF232A34))
             }
         }
+    }
+}
+
+
+@Composable
+private fun BrainScreen() {
+    val ctx = LocalContext.current
+    val st by LocalBrain.state.collectAsState()
+    val scope = rememberCoroutineScope()
+    var test by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) { LocalBrain.refresh(ctx) }
+
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        Card(colors = CardDefaults.cardColors(containerColor = Panel)) {
+            Column(Modifier.padding(10.dp)) {
+                Text("الدماغ المحلي", color = Accent, fontWeight = FontWeight.Bold)
+                Text(
+                    "موديل Qwen2.5 1.5B بـ4-bit جوه التطبيق. شغله إنه يختار خطوة الشاشة الجاية، " +
+                        "مش يكتب كود. لو مش محمّل أو مش شغال، فريق بيكمّل بطريقته العادية.",
+                    color = Dim, fontSize = 11.sp
+                )
+                Spacer(Modifier.height(8.dp))
+                Text("المكتبة الأصلية: ${if (st.libOk) "موجودة ✓" else "مش موجودة ✗"}", color = if (st.libOk) Accent else Red, fontSize = 12.sp)
+                Text(
+                    "الموديل: " + if (st.downloaded) "محمّل (${OutputFiles.human(st.totalBytes)})" else "مش محمّل",
+                    color = if (st.downloaded) Accent else Warn, fontSize = 12.sp
+                )
+                Text("الحالة: ${if (st.loaded) "شغال" else if (st.loading) "بيتحمّل…" else "واقف"} ${st.note}", color = Dim, fontSize = 11.sp)
+                if (st.downloading) {
+                    Spacer(Modifier.height(6.dp))
+                    LinearProgressIndicator(progress = { st.progress / 100f }, modifier = Modifier.fillMaxWidth())
+                    Text("${st.progress}% • ${OutputFiles.human(st.gotBytes)} من ${OutputFiles.human(st.totalBytes)}", color = Dim, fontSize = 10.sp)
+                }
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Button(onClick = { LocalBrain.download(ctx) }, enabled = !st.downloading) {
+                        Text(if (st.downloaded) "نزّل تاني" else "نزّل الموديل (1.04 جيجا)", fontSize = 12.sp)
+                    }
+                    if (st.downloaded) OutlinedButton(onClick = { LocalBrain.deleteModel(ctx) }) { Text("امسح", fontSize = 12.sp) }
+                }
+                Spacer(Modifier.height(6.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Button(
+                        onClick = { LocalBrain.load(ctx) },
+                        enabled = st.downloaded && st.libOk && !st.loaded && !st.loading
+                    ) { Text(if (st.loaded) "الموديل شغال" else "حمّل الموديل", fontSize = 12.sp) }
+                    if (st.loaded) OutlinedButton(onClick = { LocalBrain.unload() }) { Text("اقفله", fontSize = 12.sp) }
+                }
+                Spacer(Modifier.height(8.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Switch(checked = st.enabled, onCheckedChange = { LocalBrain.setEnabled(ctx, it) })
+                    Spacer(Modifier.width(6.dp))
+                    Text("استخدم الدماغ المحلي في اختيار الخطوات", color = Body, fontSize = 12.sp)
+                }
+                Spacer(Modifier.height(6.dp))
+                Button(
+                    onClick = {
+                        busy = true
+                        scope.launch {
+                            val tree = withContext(Dispatchers.Default) { Nodes.brainTree() }
+                            val out = LocalBrain.rawDecide(
+                                "اختار خطوة واحدة عشان أكتب رسالة في خانة الكتابة وأضغط إرسال", tree.text, emptyList()
+                            )
+                            test = if (out.isBlank()) "مفيش رد. الموديل محمّل؟" else out
+                            busy = false
+                        }
+                    },
+                    enabled = st.loaded && !busy
+                ) { Text(if (busy) "…" else "جرّب الدماغ على الشاشة الحالية", fontSize = 12.sp) }
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF2A1D12))) {
+            Column(Modifier.padding(10.dp)) {
+                Text("التكلفة", color = Warn, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                Text(
+                    "الملف 1.04 جيجا على التخزين. وقت الشغل بياخد حوالي 1.2–1.5 جيجا رام " +
+                        "(موديل + سياق 2048 توكن). على 6 جيجا ومع جيمناي مفتوح، الموبايل ممكن يقتل التطبيق. " +
+                        "لو حصل ده، اقفل الدماغ المحلي واشتغل بالطريقة العادية.",
+                    color = Dim, fontSize = 11.sp
+                )
+            }
+        }
+        if (test.isNotBlank()) {
+            Spacer(Modifier.height(10.dp))
+            Text("رد الموديل الخام", color = Accent, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+            Card(colors = CardDefaults.cardColors(containerColor = Panel)) {
+                SelectionContainer {
+                    Text(test, modifier = Modifier.fillMaxWidth().padding(8.dp), color = Body, fontSize = 10.sp, fontFamily = FontFamily.Monospace)
+                }
+            }
+        }
+        Spacer(Modifier.height(24.dp))
     }
 }
 

@@ -23,6 +23,11 @@ jobs:
         with:
           gradle-version: '8.9'
 
+      - name: Clone llama.cpp (pinned)
+        run: |
+          git clone --depth 1 --branch v1.2.0 https://github.com/ggml-org/llama.cpp app/src/main/cpp/llama.cpp
+          ls app/src/main/cpp/llama.cpp | head
+
       - name: Build release APK
         run: gradle :app:assembleRelease --no-daemon --stacktrace
 
@@ -39,7 +44,7 @@ jobs:
           if-no-files-found: error
 
       - name: Publish latest release
-        if: github.ref == 'refs/heads/main'
+        if: github.ref == 'refs/heads/main' && vars.FAREEK_PUBLISH == 'true'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: latest

@@ -2,17 +2,41 @@ package com.moaz.fareek
 
 import android.content.Context
 import androidx.core.content.FileProvider
+import java.io.BufferedOutputStream
 import java.io.File
+import java.io.FileOutputStream
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 
-/** بيحفظ الكود النهائي كملفات حقيقية في مخزن التطبيق، وينفع تفتحها أو تبعتها. */
+data class OutFile(val name: String, val path: String, val size: Long)
+
+data class RunOut(val dir: String, val files: List<OutFile>, val zip: String, val report: String)
+
+/**
+ * بيحوّل رد المبرمج لملفات حقيقية: كل بلوك كود ملف بامتداده، وبعدها ZIP للرن كله.
+ * مفيش اعتماد على تطبيق جيمناي إنه يصدّر حاجة — فريق هو اللي بيكتب الملفات.
+ */
 object OutputFiles {
 
-    data class Saved(val report: File, val code: File)
+    private val fence = Regex("```([A-Za-z0-9_+#.-]*)[ \\t]*\\n([\\s\\S]*?)```")
+    private val nameRe = Regex(
+        "([A-Za-z0-9_][A-Za-z0-9_./-]*\\.(?:kt|kts|java|py|js|jsx|ts|tsx|html|css|scss|json|xml|md|dart|c|h|cpp|hpp|sql|php|sh|yml|yaml|gradle|txt|rs|go|swift|cs|rb))"
+    )
 
-    fun dir(ctx: Context): File {
+    private val langExt = mapOf(
+        "kotlin" to "kt", "kt" to "kt", "kts" to "kts", "java" to "java", "python" to "py", "py" to "py",
+        "javascript" to "js", "js" to "js", "jsx" to "jsx", "typescript" to "ts", "ts" to "ts", "tsx" to "tsx",
+        "html" to "html", "css" to "css", "scss" to "scss", "json" to "json", "xml" to "xml", "markdown" to "md",
+        "md" to "md", "dart" to "dart", "c" to "c", "cpp" to "cpp", "c++" to "cpp", "h" to "h", "sql" to "sql",
+        "php" to "php", "bash" to "sh", "sh" to "sh", "shell" to "sh", "yml" to "yml", "yaml" to "yaml",
+        "gradle" to "gradle", "rust" to "rs", "rs" to "rs", "go" to "go", "swift" to "swift", "csharp" to "cs",
+        "cs" to "cs", "ruby" to "rb", "rb" to "rb", "text" to "txt", "txt" to "txt"
+    )
+
+    fun root(ctx: Context): File {
         val base = ctx.getExternalFilesDir(null) ?: ctx.filesDir
         val d = File(base, "fareek")
         if (!d.exists()) d.mkdirs()
@@ -37,29 +61,115 @@ object OutputFiles {
         }
     }
 
-    fun save(ctx: Context, task: String, code: String): Saved {
-        val d = dir(ctx)
+    data class Block(val name: String, val body: String)
+
+    fun parseBlocks(code: String): List<Block> {
+        val out = ArrayList<Block>()
+        val matches = fence.findAll(code).toList()
+        if (matches.isEmpty()) {
+            val body = code.trim()
+            if (body.isNotEmpty()) out.add(Block("main.${extFor(body)}", body))
+            return out
+        }
+        matches.forEachIndexed { i, m ->
+            val lang = m.groupValues[1].lowercase()
+            val body = m.groupValues[2].trim()
+            if (body.isBlank()) return@forEachIndexed
+            val before = code.substring(0, m.range.first).takeLast(300)
+            val fromBefore = nameRe.find(before)?.value
+            val fromBody = nameRe.find(body.lines().take(3).joinToString("\n"))?.value
+            val ext = langExt[lang] ?: extFor(body)
+            val fallback = if (i == 0) "main.$ext" else "part${i + 1}.$ext"
+            out.add(Block(sanitize(fromBefore ?: fromBody ?: fallback), body))
+        }
+        return out
+    }
+
+    private fun sanitize(name: String): String {
+        var n = name.replace('\\', '/').trim()
+        while (n.startsWith("/")) n = n.substring(1)
+        n = n.split("/").filter { it.isNotBlank() && it != ".." && it != "." }.joinToString("/")
+        return if (n.isBlank()) "main.txt" else n
+    }
+
+    fun saveRun(ctx: Context, task: String, code: String): RunOut {
+        val base = root(ctx)
         val s = stamp()
-        val ext = extFor(code)
-        val codeFile = File(d, "fareek-$s.$ext")
-        codeFile.writeText(code)
-        val report = File(d, "fareek-$s.md")
+        val dir = File(base, "run-$s")
+        if (!dir.exists()) dir.mkdirs()
+
+        val blocks = parseBlocks(code)
+        val written = ArrayList<File>()
+        val used = HashSet<String>()
+        for (b in blocks) {
+            var name = b.name
+            var k = 2
+            while (used.contains(name)) {
+                val dot = b.name.lastIndexOf('.')
+                name = if (dot > 0) b.name.substring(0, dot) + "-$k" + b.name.substring(dot) else "${b.name}-$k"
+                k++
+            }
+            used.add(name)
+            val f = File(dir, name)
+            f.parentFile?.mkdirs()
+            f.writeText(b.body)
+            written.add(f)
+        }
+        if (written.isEmpty()) {
+            val f = File(dir, "main.txt")
+            f.writeText(code)
+            written.add(f)
+        }
+
+        val report = File(dir, "README.md")
         report.writeText(
             buildString {
                 append("# فريق — نتيجة\n\n")
                 append("**المهمة:** ").append(task.trim()).append("\n\n")
-                append("**ملف الكود:** `").append(codeFile.name).append("`\n\n")
-                append("## الكود\n\n```").append(ext).append("\n").append(code).append("\n```\n")
+                append("## الملفات\n\n")
+                for (f in written) {
+                    append("- `").append(f.relativeTo(dir).path).append("` — ").append(human(f.length())).append("\n")
+                }
+                append("\n## النص الأصلي من المبرمج\n\n")
+                append(code)
+                append("\n")
             }
         )
-        return Saved(report, codeFile)
+
+        val zip = File(base, "fareek-$s.zip")
+        zipFiles(dir, written + report, zip)
+
+        return RunOut(
+            dir = dir.absolutePath,
+            files = written.map { OutFile(it.relativeTo(dir).path, it.absolutePath, it.length()) },
+            zip = zip.absolutePath,
+            report = report.absolutePath
+        )
+    }
+
+    private fun zipFiles(dir: File, files: List<File>, out: File) {
+        ZipOutputStream(BufferedOutputStream(FileOutputStream(out))).use { zos ->
+            for (f in files) {
+                val entry = ZipEntry(f.relativeTo(dir).path)
+                zos.putNextEntry(entry)
+                f.inputStream().use { it.copyTo(zos) }
+                zos.closeEntry()
+            }
+        }
+    }
+
+    fun human(bytes: Long): String = when {
+        bytes >= 1024 * 1024 -> String.format(Locale.US, "%.1f ميجا", bytes / 1048576.0)
+        bytes >= 1024 -> String.format(Locale.US, "%.1f كيلو", bytes / 1024.0)
+        else -> "$bytes بايت"
     }
 
     fun uri(ctx: Context, f: File) = FileProvider.getUriForFile(ctx, ctx.packageName + ".files", f)
 
     fun mime(f: File): String = when (f.extension.lowercase()) {
         "html" -> "text/html"
-        "md", "txt", "py", "kt", "java", "js", "c", "sql", "php", "dart" -> "text/plain"
+        "zip" -> "application/zip"
+        "md", "txt", "py", "kt", "java", "js", "ts", "json", "xml", "c", "sql", "php", "dart", "sh", "yml" -> "text/plain"
         else -> "application/octet-stream"
     }
 }

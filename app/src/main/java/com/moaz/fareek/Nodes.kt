@@ -214,4 +214,33 @@ object Nodes {
         }
         return sb.toString()
     }
+
+    data class BrainTree(val text: String, val nodes: List<AccessibilityNodeInfo>)
+
+    /** شجرة مرقّمة صغيرة تتناسب مع موديل 1.5B: العناصر اللي ينفع تتلمس أو تتكتب فيها أو ليها نص. */
+    fun brainTree(): BrainTree {
+        val all = walk(root(), 2000)
+        val picked = ArrayList<AccessibilityNodeInfo>()
+        for (n in all) {
+            val l = label(n)
+            val clickable = try { n.isClickable } catch (e: Exception) { false }
+            val scrollable = try { n.isScrollable } catch (e: Exception) { false }
+            if (!(isEditable(n) || clickable || scrollable || l.isNotBlank())) continue
+            picked.add(n)
+            if (picked.size >= 70) break
+        }
+        val sb = StringBuilder()
+        picked.forEachIndexed { i, n ->
+            val flags = StringBuilder()
+            if (isEditable(n)) flags.append("WRITE ")
+            if (try { n.isClickable } catch (e: Exception) { false }) flags.append("TAP ")
+            if (try { n.isScrollable } catch (e: Exception) { false }) flags.append("SCROLL ")
+            val l = label(n).replace("\n", " ").take(70)
+            sb.append(i).append(": ")
+            if (flags.isNotEmpty()) sb.append("[").append(flags.toString().trim()).append("] ")
+            sb.append(if (l.isBlank()) "(بدون نص)" else l)
+            sb.append('\n')
+        }
+        return BrainTree(sb.toString(), picked)
+    }
 }

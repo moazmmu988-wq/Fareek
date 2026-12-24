@@ -64,6 +64,19 @@ abstract class BaseAdapter : AppAdapter {
         waitForForeground(log, target, 20_000L)
         delay(1200)
 
+        if (LocalBrain.isEnabled(ctx) && LocalBrain.isReady(ctx)) {
+            log("الدماغ المحلي شغال — هو اللي هيختار الخطوات")
+            BrainNavigator.run(
+                ctx = ctx,
+                goal = "اكتب الرسالة المحفوظة (@PROMPT) في خانة الكتابة، وبعدها اضغط زرار الإرسال، وبعد ما تتبعت قول DONE",
+                promptText = prompt,
+                log = log
+            )
+            log("الدماغ خلّص الكتابة والإرسال")
+            delay(1200)
+            return
+        }
+
         if (Nodes.firstEditable() == null) {
             Nodes.clickByText(newChatHints)
             delay(1500)

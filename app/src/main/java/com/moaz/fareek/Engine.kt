@@ -29,8 +29,9 @@ data class RunState(
     val coderLabel: String = "",
     val reviewerPkg: String = "",
     val reviewerLabel: String = "",
-    val savedReport: String = "",
-    val savedCode: String = ""
+    val files: List<OutFile> = emptyList(),
+    val zipPath: String = "",
+    val runDir: String = ""
 )
 
 /**
@@ -73,7 +74,7 @@ object Engine {
         _state.value = cur.copy(
             running = true, phase = Phase.IDLE, round = 0, log = emptyList(), code = "",
             review = "", status = "ببدأ", maxRounds = maxRounds.coerceIn(1, 10),
-            savedReport = "", savedCode = ""
+            files = emptyList(), zipPath = "", runDir = ""
         )
 
         val appCtx = ctx.applicationContext
@@ -150,12 +151,15 @@ object Engine {
 
     private fun saveFiles(ctx: Context, task: String, code: String) {
         try {
-            val saved = OutputFiles.save(ctx, task, code)
+            val run = OutputFiles.saveRun(ctx, task, code)
             _state.value = _state.value.copy(
-                savedReport = saved.report.absolutePath,
-                savedCode = saved.code.absolutePath
+                files = run.files,
+                zipPath = run.zip,
+                runDir = run.dir
             )
-            log("اتحفظ: ${saved.code.name} و ${saved.report.name}")
+            log("اتحفظ ${run.files.size} ملف في ${run.dir}")
+            run.files.forEach { log("  • ${it.name} (${OutputFiles.human(it.size)})") }
+            log("ZIP: ${run.zip}")
         } catch (e: Exception) {
             log("مقدرتش أحفظ الملفات: ${e.message}")
         }
