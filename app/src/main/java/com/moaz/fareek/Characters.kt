@@ -26,15 +26,15 @@ import kotlin.math.sin
 enum class AgentRole { PLANNER, CODER, REVIEWER }
 enum class AgentPose { IDLE, THINKING, TYPING, REVIEWING }
 
-private val Skin = Color(0xFFE8B48A)
-private val SkinShade = Color(0xFFC98F66)
-private val Ink = Color(0xFF241A16)
+private val Skin = Color(0xFFD9A97F)
+private val SkinShade = Color(0xFFB9855E)
+private val Ink = Color(0xFF2A2422)
 
 private fun outfit(role: AgentRole): Triple<Color, Color, Color> = when (role) {
     // (اللون الأساسي للهدوم، لون أغمق للطي، لون الدور كلكنة)
-    AgentRole.PLANNER -> Triple(Color(0xFF3B3550), Color(0xFF2A2539), Color(0xFFA855F7))
-    AgentRole.CODER -> Triple(Color(0xFF2C4A7A), Color(0xFF1F3557), Color(0xFF3B82F6))
-    AgentRole.REVIEWER -> Triple(Color(0xFF5A2530), Color(0xFF3F1A22), Color(0xFFB0334F))
+    AgentRole.PLANNER -> Triple(Color(0xFF453F52), Color(0xFF332E3D), Color(0xFF8B7BB8))
+    AgentRole.CODER -> Triple(Color(0xFF33465E), Color(0xFF26374A), Color(0xFF6E8FB8))
+    AgentRole.REVIEWER -> Triple(Color(0xFF5A3A3E), Color(0xFF432B2E), Color(0xFF9C5F6B))
 }
 
 @Composable
@@ -56,15 +56,11 @@ private fun DrawScope.drawHuman(role: AgentRole, pose: AgentPose, phase: Float) 
 
     fun p(x: Float, y: Float) = Offset(w * x, h * y)
 
-    // هالة + ظل أرضي
-    drawCircle(
-        brush = Brush.radialGradient(
-            colors = listOf(accent.copy(alpha = 0.30f), Color.Transparent),
-            center = p(0.5f, 0.48f),
-            radius = w * 0.42f
-        ),
-        radius = w * 0.42f,
-        center = p(0.5f, 0.48f)
+    // ظل أرضي مسطّح فقط، من غير هالة
+    drawOval(
+        color = accent.copy(alpha = 0.10f),
+        topLeft = Offset(w * 0.16f, h * 0.28f),
+        size = Size(w * 0.68f, h * 0.56f)
     )
     drawOval(
         color = Color.Black.copy(alpha = 0.32f),
@@ -107,14 +103,8 @@ private fun DrawScope.drawHuman(role: AgentRole, pose: AgentPose, phase: Float) 
         cubicTo(w * 0.640f, h * (shoulderY - 0.020f), w * 0.360f, h * (shoulderY - 0.020f), w * 0.315f, h * shoulderY)
         close()
     }
-    drawPath(
-        torso,
-        brush = Brush.verticalGradient(
-            listOf(cloth, clothShade),
-            startY = h * shoulderY,
-            endY = h * waistY
-        )
-    )
+    drawPath(torso, color = cloth)
+    drawPath(torso, color = Ink, style = Stroke(width = w * 0.012f))
 
     // تفاصيل الهدوم: شكل مختلف لكل دور
     when (role) {
@@ -191,14 +181,12 @@ private fun DrawScope.drawHuman(role: AgentRole, pose: AgentPose, phase: Float) 
     drawOval(SkinShade, Offset(headRect.left - w * 0.012f, headCy - w * 0.028f), Size(w * 0.030f, w * 0.056f))
     drawOval(SkinShade, Offset(headRect.right - w * 0.018f, headCy - w * 0.028f), Size(w * 0.030f, w * 0.056f))
     // الراس
+    drawOval(Skin, topLeft = Offset(headRect.left, headRect.top), size = Size(headRx * 2f, headRy * 2f))
     drawOval(
-        brush = Brush.radialGradient(
-            listOf(Skin, SkinShade),
-            center = Offset(headRect.left + headRx * 0.7f, headRect.top + headRy * 0.6f),
-            radius = headRx * 2.2f
-        ),
+        Ink,
         topLeft = Offset(headRect.left, headRect.top),
-        size = Size(headRx * 2f, headRy * 2f)
+        size = Size(headRx * 2f, headRy * 2f),
+        style = Stroke(width = w * 0.012f)
     )
     // شعر حسب الدور
     when (role) {
@@ -254,20 +242,12 @@ private fun DrawScope.drawHuman(role: AgentRole, pose: AgentPose, phase: Float) 
 
     listOf(-1f, 1f).forEach { side ->
         val cx = w * 0.5f + side * eyeDx
-        // بياض العين
+        // عين بسيطة: نقطة مسطّحة، بترمش بالطول
         drawOval(
-            color = Color(0xFFFDFBF7),
-            topLeft = Offset(cx - headRx * 0.20f, eyeY - headRy * 0.13f * open),
-            size = Size(headRx * 0.40f, headRy * 0.26f * open.coerceAtLeast(0.10f))
+            color = Ink,
+            topLeft = Offset(cx - headRx * 0.10f, eyeY - headRy * 0.10f * open),
+            size = Size(headRx * 0.20f, headRy * 0.20f * open.coerceAtLeast(0.06f))
         )
-        // البؤبؤ
-        if (open > 0.35f) {
-            drawCircle(
-                color = Ink,
-                radius = headRx * 0.085f,
-                center = Offset(cx + side * headRx * 0.02f, eyeY)
-            )
-        }
         // الحاجب
         drawLine(
             color = Color(0xFF2E2430),
@@ -310,7 +290,7 @@ private fun DrawScope.drawHuman(role: AgentRole, pose: AgentPose, phase: Float) 
 
     fun hand(at: Offset) {
         drawCircle(Skin, w * 0.036f, at)
-        drawCircle(SkinShade, w * 0.036f, at, style = Stroke(w * 0.004f))
+        drawCircle(Ink, w * 0.036f, at, style = Stroke(w * 0.010f))
     }
 
     when (pose) {
