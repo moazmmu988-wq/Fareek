@@ -24,11 +24,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.airbnb.lottie.compose.LottieAnimation
-import com.airbnb.lottie.compose.LottieCompositionSpec
-import com.airbnb.lottie.compose.LottieConstants
-import com.airbnb.lottie.compose.animateLottieCompositionAsState
-import com.airbnb.lottie.compose.rememberLottieComposition
 import kotlinx.coroutines.delay
 
 /** هل المستخدم قافل الحركة في النظام؟ */
@@ -50,14 +45,6 @@ private fun lifecycleRunning(): Boolean {
 fun FareekSplash(onDone: () -> Unit) {
     val ctx = LocalContext.current
     val reduce = remember { reduceMotion(ctx) }
-    val composition by rememberLottieComposition(LottieCompositionSpec.RawRes(R.raw.fareek_splash))
-    val playing = lifecycleRunning() && !reduce
-    val progress by animateLottieCompositionAsState(
-        composition = composition,
-        iterations = 1,
-        isPlaying = playing,
-        speed = 1.1f
-    )
     var done by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
@@ -80,11 +67,7 @@ fun FareekSplash(onDone: () -> Unit) {
             .semantics { contentDescription = "شاشة البداية، دوس للتخطي" },
         contentAlignment = Alignment.Center
     ) {
-        if (composition != null && !reduce) {
-            LottieAnimation(composition = composition, progress = { progress }, modifier = Modifier.size(210.dp))
-        } else {
-            StaticRobotMark(Modifier.size(150.dp))
-        }
+        SplashArt(Modifier.size(210.dp))
     }
 }
 
@@ -112,32 +95,14 @@ private fun StaticRobotMark(modifier: Modifier = Modifier) {
 fun WorkingIndicator(modifier: Modifier = Modifier) {
     val ctx = LocalContext.current
     if (reduceMotion(ctx)) return
-    val composition by rememberLottieComposition(LottieCompositionSpec.RawRes(R.raw.fareek_working))
-    val playing = lifecycleRunning()
-    val progress by animateLottieCompositionAsState(
-        composition = composition,
-        iterations = LottieConstants.IterateForever,
-        isPlaying = playing
-    )
-    if (composition != null) {
-        LottieAnimation(composition = composition, progress = { progress }, modifier = modifier)
-    }
+    WorkingDots(modifier)
 }
 
 /** علامة صح لما الشغل يخلص. */
 @Composable
 fun DoneMark(modifier: Modifier = Modifier) {
     val ctx = LocalContext.current
-    val composition by rememberLottieComposition(LottieCompositionSpec.RawRes(R.raw.fareek_done))
-    val reduce = remember { reduceMotion(ctx) }
-    val progress by animateLottieCompositionAsState(
-        composition = composition,
-        iterations = 1,
-        isPlaying = lifecycleRunning() && !reduce
-    )
-    if (composition != null) {
-        LottieAnimation(composition = composition, progress = { progress }, modifier = modifier)
-    }
+    DoneCheck(modifier)
 }
 
 /** ترحيب أول مرة بس: الدماغ بيتكوّن والنقط بتيجي عليه. */
@@ -145,12 +110,6 @@ fun DoneMark(modifier: Modifier = Modifier) {
 fun WelcomeScreen(onDone: () -> Unit) {
     val ctx = LocalContext.current
     val reduce = remember { reduceMotion(ctx) }
-    val composition by rememberLottieComposition(LottieCompositionSpec.RawRes(R.raw.fareek_welcome))
-    val progress by animateLottieCompositionAsState(
-        composition = composition,
-        iterations = 1,
-        isPlaying = lifecycleRunning() && !reduce
-    )
     var done by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         delay(if (reduce) 800 else 2000)
@@ -164,11 +123,7 @@ fun WelcomeScreen(onDone: () -> Unit) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center
     ) {
-        if (composition != null && !reduce) {
-            LottieAnimation(composition = composition, progress = { progress }, modifier = Modifier.size(200.dp))
-        } else {
-            StaticRobotMark(Modifier.size(130.dp))
-        }
+        WelcomeArt(Modifier.size(200.dp))
         androidx.compose.material3.Text(
             "فريق",
             color = Color(0xFF4ADE80),
