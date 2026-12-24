@@ -36,25 +36,25 @@ data class Palette(
 
 object Tokens {
     val Dark = Palette(
-        background = Color(0xFF08090F),
+        background = Color(0xFF271F12),
         glass = Color(0x1AFFFFFF),
-        surface = Color(0xFF12161F),
-        elevated = Color(0xFF1A2030),
+        surface = Color(0xFF2A2318),
+        elevated = Color(0xFF352C1D),
         hairline = Color(0x14FFFFFF),          // 8% white
         accent = Color(0xFF2563EB),
         accentSoft = Color(0xFF3B82F6),
         onAccent = Color(0xFF0A0C10),
-        textPrimary = Color(0xFFE9ECF5),
-        textSecondary = Color(0xFF8A93A8),
+        textPrimary = Color(0xFFF0E8DA),
+        textSecondary = Color(0xFFA99C88),
         success = Color(0xFF34D399),
         warning = Color(0xFFFBBF24),
-        warnTint = Color(0xFF8B1E3F),   // خمري للبانر التحذيري
-        warnInk = Color(0xFFF6B7C6),
+        warnTint = Color(0xFF4A3B22),   // سطح دافي أفتح من الخلفية
+        warnInk = Color(0xFFF5C46B),
         error = Color(0xFFF87171)
     )
 
     val Light = Palette(
-        background = Color(0xFFF1F3FB),
+        background = Color(0xFFF6F2EA),
         glass = Color(0xB3FFFFFF),
         surface = Color(0xFFFFFFFF),
         elevated = Color(0xFFF0F2F9),
@@ -66,8 +66,8 @@ object Tokens {
         textSecondary = Color(0xFF5B6478),
         success = Color(0xFF059669),
         warning = Color(0xFFB45309),
-        warnTint = Color(0xFFE7C3CE),
-        warnInk = Color(0xFF7A1230),
+        warnTint = Color(0xFFFBEED2),
+        warnInk = Color(0xFF8A5A00),
         error = Color(0xFFDC2626)
     )
 

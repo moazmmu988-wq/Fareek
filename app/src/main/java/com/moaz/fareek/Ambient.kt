@@ -44,36 +44,35 @@ fun AmbientBackdrop(modifier: Modifier = Modifier) {
     )
 
     Canvas(modifier.fillMaxSize()) {
-        // غسيل رأسي: إنديجو غامق جداً → أسود
-        val cyan = Color(0xFF22D3EE)
-        val violet = Color(0xFFA855F7)
-        // غسيل إنديجو → بنفسجي مع لمسة سيان في الركن
-        drawRect(
-            brush = Brush.linearGradient(
-                colors = listOf(
-                    pal.accent.copy(alpha = 0.18f),
-                    violet.copy(alpha = 0.10f),
-                    Color.Transparent
-                ),
-                start = Offset(0f, 0f),
-                end = Offset(size.width, size.height * 0.9f)
-            ),
-            size = size
-        )
+        // الأساس: عيلة البني الدافي #271F12 — قاعدة، وغسيل أفتح، وركن أغمق
+        val base = Color(0xFF271F12)
+        val warmLight = Color(0xFF4A3A22)
+        val deep = Color(0xFF120E08)
+        drawRect(brush = Brush.verticalGradient(listOf(base, base, deep)), size = size)
+        // غسيل دافي أفتح من فوق (بيخلق عمق بدل لون مسطّح)
         drawRect(
             brush = Brush.radialGradient(
-                colors = listOf(cyan.copy(alpha = 0.12f), Color.Transparent),
-                center = Offset(size.width * 0.92f, size.height * 0.04f),
-                radius = size.minDimension * 0.7f
+                colors = listOf(warmLight.copy(alpha = 0.55f), Color.Transparent),
+                center = Offset(size.width * 0.18f, size.height * 0.06f),
+                radius = size.minDimension * 0.95f
             ),
             size = size
         )
-        // توهج شعاعي خفيف ورا منطقة الإجراء
+        // ركن أغمق تحت-يمين
+        drawRect(
+            brush = Brush.radialGradient(
+                colors = listOf(deep.copy(alpha = 0.9f), Color.Transparent),
+                center = Offset(size.width, size.height),
+                radius = size.minDimension * 0.85f
+            ),
+            size = size
+        )
+        // توهج أزرق خفيف ورا منطقة الإجراء، بيربط الأزرار بالخلفية
         drawRect(
             brush = Brush.radialGradient(
                 colors = listOf(pal.accent.copy(alpha = 0.10f), Color.Transparent),
-                center = Offset(size.width * 0.5f, size.height * 0.78f),
-                radius = size.minDimension * 0.75f
+                center = Offset(size.width * 0.5f, size.height * 0.8f),
+                radius = size.minDimension * 0.7f
             ),
             size = size
         )
@@ -81,8 +80,8 @@ fun AmbientBackdrop(modifier: Modifier = Modifier) {
         // كرات بطيئة
         val t = if (Build.VERSION.SDK_INT >= 31) drift else drift * 0.6f
         val blobs = listOf(
-            Triple(0.22f, 0.18f, pal.accent),
-            Triple(0.78f, 0.34f, pal.accentSoft),
+            Triple(0.22f, 0.18f, Color(0xFF8A6A3A)),
+            Triple(0.78f, 0.34f, Color(0xFF6B4A6E)),
             Triple(0.38f, 0.72f, pal.accent)
         )
         blobs.forEachIndexed { i, (fx, fy, color) ->

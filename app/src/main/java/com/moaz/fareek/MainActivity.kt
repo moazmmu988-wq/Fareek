@@ -191,9 +191,9 @@ private fun ServiceBanner() {
     val pal = palette()
     Card(
         colors = CardDefaults.cardColors(
-            containerColor = if (on) pal.success.copy(alpha = 0.12f) else pal.warnTint.copy(alpha = 0.22f)
+            containerColor = if (on) pal.success.copy(alpha = 0.12f) else pal.warnTint.copy(alpha = 0.92f)
         ),
-        border = BorderStroke(1.dp, if (on) pal.success.copy(alpha = 0.35f) else pal.warnTint.copy(alpha = 0.55f))
+        border = BorderStroke(1.dp, if (on) pal.success.copy(alpha = 0.35f) else pal.warnInk.copy(alpha = 0.45f))
     ) {
         Column(Modifier.padding(10.dp)) {
             Text(
