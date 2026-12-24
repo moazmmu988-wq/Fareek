@@ -28,8 +28,8 @@ abstract class BaseAdapter : AppAdapter {
 
     override val hosts: List<String> get() = listOf(packageName)
 
-    protected open val sendHints: List<String> = listOf("إرسال", "ارسال", "Send", "send", "أرسل")
-    protected open val newChatHints: List<String> = listOf("محادثة جديدة", "New chat", "جديد", "New")
+    open val sendHints: List<String> = listOf("إرسال", "ارسال", "Send", "send", "أرسل")
+    open val newChatHints: List<String> = listOf("محادثة جديدة", "New chat", "جديد", "New")
 
     override fun isInstalled(ctx: Context): Boolean = try {
         ctx.packageManager.getPackageInfo(packageName, 0)
