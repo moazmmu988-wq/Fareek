@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Developer Team</string>
+    <string name="service_desc">Developer Team بيقرا الشاشة ويكتب فيها عشان يوصّل الشغل بين تطبيقات الذكاء الاصطناعي.</string>
+    <string name="nav_work">الشغل</string>
+    <string name="nav_apps">التطبيقات</string>
+    <string name="nav_brain">الدماغ</string>
+    <string name="nav_settings">الإعدادات</string>
+    <string name="settings_language">اللغة</string>
+    <string name="settings_theme">الثيم</string>
+    <string name="settings_accent">لون التمييز</string>
+    <string name="settings_motion">الحركة</string>
+    <string name="settings_platform">المنصة الافتراضية</string>
+    <string name="settings_diagnostics">التشخيص</string>
+    <string name="theme_dark">غامق</string>
+    <string name="theme_light">فاتح</string>
+    <string name="theme_system">النظام</string>
+    <string name="motion_full">كاملة</string>
+    <string name="motion_reduced">مقلّلة</string>
+    <string name="lang_arabic">العربية</string>
+    <string name="lang_english">English</string>
+    <string name="platform_android">أندرويد</string>
+    <string name="platform_web">ويب</string>
+    <string name="platform_auto">تلقائي</string>
+</resources>

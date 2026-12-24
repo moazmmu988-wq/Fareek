@@ -36,6 +36,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.font.FontWeight
@@ -60,13 +61,32 @@ private val Dim = Color(0xFF9AA4B2)
 private val Body = Color(0xFFE2E8F0)
 
 class MainActivity : ComponentActivity() {
+    override fun attachBaseContext(newBase: android.content.Context) {
+        super.attachBaseContext(UiPrefs.wrap(newBase))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         CrashGuard.install(this)
         setContent {
-            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-                MaterialTheme(colorScheme = darkColorScheme(primary = Accent, surface = Panel, background = Bg)) {
-                    Surface(color = Bg, modifier = Modifier.fillMaxSize()) { FareekApp() }
+            var themeMode by remember { mutableStateOf(UiPrefs.theme(this)) }
+            var accentId by remember { mutableStateOf(UiPrefs.accent(this)) }
+            var lang by remember { mutableStateOf(UiPrefs.language(this)) }
+            val dir = if (lang == "ar") LayoutDirection.Rtl else LayoutDirection.Ltr
+            FareekTheme(themeMode = themeMode, accentId = accentId) {
+                CompositionLocalProvider(LocalLayoutDirection provides dir) {
+                    Surface(color = palette().background, modifier = Modifier.fillMaxSize()) {
+                        FareekApp(onUiChanged = {
+                            themeMode = UiPrefs.theme(this)
+                            accentId = UiPrefs.accent(this)
+                            val newLang = UiPrefs.language(this)
+                            if (newLang != lang) {
+                                recreate()
+                            } else {
+                                lang = newLang
+                            }
+                        })
+                    }
                 }
             }
         }
@@ -74,15 +94,18 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-fun FareekApp() {
+fun FareekApp(onUiChanged: () -> Unit) {
     val ctx = LocalContext.current
     var tab by remember { mutableStateOf(0) }
+    var sub by remember { mutableStateOf(0) }          // 0 = settings list, 1 = API, 2 = diagnostics
     var splash by remember { mutableStateOf(true) }
     var welcome by remember { mutableStateOf(!ApiKeyStore.welcomeSeen(ctx)) }
+
     LaunchedEffect(Unit) {
         bootstrapSelection(ctx)
         Engine.setPlatform(Sel.platform(ctx))
     }
+
     if (splash) {
         FareekSplash { splash = false }
         return
@@ -94,28 +117,42 @@ fun FareekApp() {
         })
         return
     }
-    Column(Modifier.fillMaxSize().padding(14.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("فريق", fontSize = 26.sp, fontWeight = FontWeight.Bold, color = Accent)
-            Spacer(Modifier.width(8.dp))
-            Text("وكلاء بيتكلموا مع بعض", fontSize = 13.sp, color = Dim)
+
+    val pal = palette()
+    Column(Modifier.fillMaxSize()) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                stringResource(R.string.app_name),
+                fontSize = 22.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = pal.textPrimary
+            )
+            Spacer(Modifier.weight(1f))
+            if (sub != 0) {
+                Text(
+                    if (sub == 1) "API" else stringResource(R.string.settings_diagnostics),
+                    color = pal.textSecondary,
+                    fontSize = 12.sp,
+                    modifier = Modifier.clickable { sub = 0 }
+                )
+            }
         }
-        Spacer(Modifier.height(10.dp))
-        TabRow(selectedTabIndex = tab, containerColor = Panel, contentColor = Accent) {
-            Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text("الشغل") })
-            Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text("التطبيقات") })
-            Tab(selected = tab == 2, onClick = { tab = 2 }, text = { Text("API") })
-            Tab(selected = tab == 3, onClick = { tab = 3 }, text = { Text("الدماغ") })
-            Tab(selected = tab == 4, onClick = { tab = 4 }, text = { Text("تشخيص") })
+        Box(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+            when (tab) {
+                0 -> WorkScreen()
+                1 -> AppsScreen()
+                2 -> BrainScreen()
+                else -> when (sub) {
+                    1 -> ApiScreen()
+                    2 -> DebugScreen()
+                    else -> SettingsScreen(onDiagnostics = { sub = 2 }, onChanged = onUiChanged)
+                }
+            }
         }
-        Spacer(Modifier.height(10.dp))
-        when (tab) {
-            0 -> WorkScreen()
-            1 -> AppsScreen()
-            2 -> ApiScreen()
-            3 -> BrainScreen()
-            else -> DebugScreen()
-        }
+        GlassBottomBar(selected = tab, onSelect = { tab = it; sub = 0 })
     }
 }
 

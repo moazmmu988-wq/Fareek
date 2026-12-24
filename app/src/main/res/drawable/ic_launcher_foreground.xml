@@ -1,0 +1,19 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- غيمة خلفية -->
+    <path android:fillColor="#33FFFFFF"
+        android:pathData="M44,46m-14,0a14,14 0 1,0 28,0a14,14 0 1,0 -28,0" />
+    <path android:fillColor="#33FFFFFF"
+        android:pathData="M40,52h30a12,12 0 0,1 0,24h-30a12,12 0 0,1 0,-24z" />
+    <!-- غيمة أمامية: هيكل الوكيل -->
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M52,38m-16,0a16,16 0 1,0 32,0a16,16 0 1,0 -32,0" />
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M46,44h26a13,13 0 0,1 0,26h-26a13,13 0 0,1 0,-26z" />
+    <!-- عينان -->
+    <path android:fillColor="#2E1065"
+        android:pathData="M53,56m-3,0a3,3 0 1,0 6,0a3,3 0 1,0 -6,0" />
+    <path android:fillColor="#2E1065"
+        android:pathData="M65,56m-3,0a3,3 0 1,0 6,0a3,3 0 1,0 -6,0" />
+</vector>
