@@ -8,13 +8,11 @@ import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
@@ -26,7 +24,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -41,6 +38,7 @@ private val Blue = Color(0xFF60A5FA)
 private val Warn = Color(0xFFFBBF24)
 private val Red = Color(0xFFF87171)
 private val Dim = Color(0xFF9AA4B2)
+private val Body = Color(0xFFE2E8F0)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -48,9 +46,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                 MaterialTheme(colorScheme = darkColorScheme(primary = Accent, surface = Panel, background = Bg)) {
-                    Surface(color = Bg, modifier = Modifier.fillMaxSize()) {
-                        FareekApp()
-                    }
+                    Surface(color = Bg, modifier = Modifier.fillMaxSize()) { FareekApp() }
                 }
             }
         }
@@ -60,19 +56,24 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun FareekApp() {
     var tab by remember { mutableStateOf(0) }
-    Column(Modifier.fillMaxSize().padding(16.dp)) {
+    Column(Modifier.fillMaxSize().padding(14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("فريق", fontSize = 26.sp, fontWeight = FontWeight.Bold, color = Accent)
             Spacer(Modifier.width(8.dp))
             Text("وكلاء بيتكلموا مع بعض", fontSize = 13.sp, color = Dim)
         }
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(10.dp))
         TabRow(selectedTabIndex = tab, containerColor = Panel, contentColor = Accent) {
             Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text("الشغل") })
-            Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text("تشخيص") })
+            Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text("التطبيقات") })
+            Tab(selected = tab == 2, onClick = { tab = 2 }, text = { Text("تشخيص") })
         }
-        Spacer(Modifier.height(12.dp))
-        if (tab == 0) WorkScreen() else DebugScreen()
+        Spacer(Modifier.height(10.dp))
+        when (tab) {
+            0 -> WorkScreen()
+            1 -> AppsScreen()
+            else -> DebugScreen()
+        }
     }
 }
 
@@ -87,23 +88,42 @@ private fun ServiceBanner() {
         }
     }
     Card(colors = CardDefaults.cardColors(containerColor = if (on) Color(0xFF12281C) else Color(0xFF2A1D12))) {
-        Column(Modifier.padding(12.dp)) {
+        Column(Modifier.padding(10.dp)) {
             Text(
                 if (on) "خدمة إمكانية الوصول شغالة" else "خدمة إمكانية الوصول مقفولة",
                 color = if (on) Accent else Warn, fontWeight = FontWeight.Bold
             )
-            Spacer(Modifier.height(6.dp))
             Text(
                 if (on) "فريق يقدر يقرا الشاشة ويكتب فيها."
-                else "من غيرها التطبيق مش هيقدر يكتب في جيمناي. دوس الزرار واختار فريق من القائمة.",
-                color = Dim, fontSize = 12.sp
+                else "من غيرها مش هيقدر يكتب في جيمناي. دوس الزرار واختار فريق من القائمة.",
+                color = Dim, fontSize = 11.sp
             )
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(6.dp))
             OutlinedButton(onClick = {
                 ctx.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             }) { Text(if (on) "إعدادات إمكانية الوصول" else "فعّل الخدمة") }
         }
     }
+}
+
+@Composable
+private fun PackageField(adapterId: String) {
+    val ctx = LocalContext.current
+    val adapter = Targets.byId(adapterId)
+    var value by remember(adapterId) {
+        mutableStateOf(PkgOverrides.get(ctx, adapterId) ?: adapter.defaultPackage)
+    }
+    OutlinedTextField(
+        value = value,
+        onValueChange = {
+            value = it
+            PkgOverrides.set(ctx, adapterId, it)
+        },
+        label = { Text("حزمة ${adapter.displayName}", fontSize = 11.sp) },
+        textStyle = LocalTextStyle.current.copy(fontFamily = FontFamily.Monospace, fontSize = 12.sp),
+        modifier = Modifier.fillMaxWidth(),
+        singleLine = true
+    )
 }
 
 @Composable
@@ -119,58 +139,58 @@ private fun WorkScreen() {
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         ServiceBanner()
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(10.dp))
 
         OutlinedTextField(
             value = task,
             onValueChange = { task = it },
             label = { Text("المهمة") },
-            placeholder = { Text("مثال: اكتب تطبيق آلة حاسبة بـ Python") },
-            modifier = Modifier.fillMaxWidth().heightIn(min = 110.dp),
+            placeholder = { Text("مثال: اكتب آلة حاسبة بـ Python") },
+            modifier = Modifier.fillMaxWidth().heightIn(min = 96.dp),
             enabled = !state.running
         )
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(10.dp))
 
-        Text("مين يكتب الكود", color = Dim, fontSize = 12.sp)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("مين يكتب الكود", color = Dim, fontSize = 11.sp)
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Targets.list.forEach { a ->
                 FilterChip(
                     selected = state.coderId == a.id,
                     onClick = { Engine.setCoder(a.id) },
                     enabled = !state.running,
-                    label = { Text(a.displayName + if (a.wired) "" else " (لسه)") }
+                    label = { Text(a.displayName + if (a.wired) "" else " (لسه)", fontSize = 11.sp) }
                 )
             }
         }
-        Spacer(Modifier.height(8.dp))
-        Text("مين يراجع", color = Dim, fontSize = 12.sp)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("مين يراجع", color = Dim, fontSize = 11.sp)
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Targets.list.forEach { a ->
                 FilterChip(
                     selected = state.reviewerId == a.id,
                     onClick = { Engine.setReviewer(a.id) },
                     enabled = !state.running,
-                    label = { Text(a.displayName + if (a.wired) "" else " (لسه)") }
+                    label = { Text(a.displayName + if (a.wired) "" else " (لسه)", fontSize = 11.sp) }
                 )
             }
         }
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(6.dp))
+        PackageField(state.coderId)
+        Spacer(Modifier.height(6.dp))
+        PackageField(state.reviewerId)
+        Spacer(Modifier.height(6.dp))
 
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("عدد الجولات", color = Dim, fontSize = 12.sp)
-            Spacer(Modifier.width(8.dp))
+            Text("عدد الجولات", color = Dim, fontSize = 11.sp)
+            Spacer(Modifier.width(6.dp))
             OutlinedButton(onClick = { Engine.setMaxRounds(state.maxRounds - 1) }, enabled = !state.running) { Text("−") }
-            Text("  ${state.maxRounds}  ", color = Color.White, fontWeight = FontWeight.Bold)
+            Text(" ${state.maxRounds} ", color = Color.White, fontWeight = FontWeight.Bold)
             OutlinedButton(onClick = { Engine.setMaxRounds(state.maxRounds + 1) }, enabled = !state.running) { Text("+") }
         }
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(10.dp))
 
         if (state.running) {
-            Button(
-                onClick = { Engine.stop() },
-                modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.buttonColors(containerColor = Red)
-            ) { Text("وقّف") }
+            Button(onClick = { Engine.stop() }, modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(containerColor = Red)) { Text("وقّف") }
         } else {
             Button(
                 onClick = { Engine.start(ctx, task, state.coderId, state.reviewerId, state.maxRounds) },
@@ -179,23 +199,24 @@ private fun WorkScreen() {
             ) { Text("ابدأ", fontWeight = FontWeight.Bold) }
         }
 
-        Spacer(Modifier.height(10.dp))
-        Text(state.status, color = if (state.phase == Phase.FAILED) Red else Blue, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(8.dp))
+        Text(state.status, color = if (state.phase == Phase.FAILED) Red else Blue, fontSize = 12.sp, fontWeight = FontWeight.Bold)
 
         if (state.log.isNotEmpty()) {
-            Spacer(Modifier.height(10.dp))
-            Text("اللوج", color = Dim, fontSize = 12.sp)
+            Spacer(Modifier.height(8.dp))
             Card(colors = CardDefaults.cardColors(containerColor = Panel)) {
-                LazyColumn(state = logState, modifier = Modifier.fillMaxWidth().height(220.dp).padding(8.dp)) {
+                LazyColumn(state = logState, modifier = Modifier.fillMaxWidth().height(230.dp).padding(8.dp)) {
                     items(state.log) { line ->
                         Text(line, color = Color(0xFFCBD5E1), fontSize = 11.sp, fontFamily = FontFamily.Monospace)
                     }
                 }
             }
+            Spacer(Modifier.height(6.dp))
+            TextButton(onClick = { copy(ctx, state.log.joinToString("\n")) }) { Text("انسخ اللوج كله") }
         }
 
         if (state.code.isNotBlank()) {
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(10.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("الكود النهائي", color = Accent, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.weight(1f))
@@ -207,21 +228,21 @@ private fun WorkScreen() {
                     Text(
                         state.code,
                         modifier = Modifier.fillMaxWidth().padding(10.dp).heightIn(max = 420.dp).verticalScroll(rememberScrollState()),
-                        color = Color(0xFFE2E8F0), fontSize = 11.sp, fontFamily = FontFamily.Monospace
+                        color = Body, fontSize = 11.sp, fontFamily = FontFamily.Monospace
                     )
                 }
             }
         }
 
         if (state.review.isNotBlank() && state.phase != Phase.DONE) {
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(10.dp))
             Text("ملاحظات المراجع", color = Warn, fontWeight = FontWeight.Bold)
             Card(colors = CardDefaults.cardColors(containerColor = Panel)) {
                 SelectionContainer {
                     Text(
                         state.review,
-                        modifier = Modifier.fillMaxWidth().padding(10.dp).heightIn(max = 260.dp).verticalScroll(rememberScrollState()),
-                        color = Color(0xFFE2E8F0), fontSize = 11.sp
+                        modifier = Modifier.fillMaxWidth().padding(10.dp).heightIn(max = 240.dp).verticalScroll(rememberScrollState()),
+                        color = Body, fontSize = 11.sp
                     )
                 }
             }
@@ -231,47 +252,139 @@ private fun WorkScreen() {
 }
 
 @Composable
-private fun DebugScreen() {
+private fun AppsScreen() {
     val ctx = LocalContext.current
-    var dump by remember { mutableStateOf("دوس تحديث بعد ما تفتح التطبيق اللي عايزه.") }
-    var pkg by remember { mutableStateOf(Foreground.packageName) }
-    var busy by remember { mutableStateOf(false) }
-    var nonce by remember { mutableStateOf(0) }
-
-    LaunchedEffect(nonce) {
-        busy = true
-        dump = withContext(Dispatchers.Default) {
-            pkg = Foreground.refresh()
-            Nodes.dump()
-        }
-        busy = false
+    var query by remember { mutableStateOf("") }
+    var showAll by remember { mutableStateOf(false) }
+    var note by remember { mutableStateOf("") }
+    val entries = remember(showAll) {
+        if (showAll) Apps.allPackages(ctx) else Apps.launcherApps(ctx)
+    }
+    val filtered = remember(query, entries) {
+        if (query.isBlank()) entries
+        else entries.filter { it.label.contains(query, true) || it.pkg.contains(query, true) }
     }
 
     Column(Modifier.fillMaxSize()) {
+        Text("كل التطبيقات اللي على الموبايل باسم الحزمة. دوس على تطبيق ينسخ اسم الحزمة.", color = Dim, fontSize = 11.sp)
+        Spacer(Modifier.height(8.dp))
+        OutlinedTextField(
+            value = query,
+            onValueChange = { query = it },
+            label = { Text("دوّر بالاسم أو الحزمة") },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true
+        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Checkbox(checked = showAll, onCheckedChange = { showAll = it })
+            Text("اعرض كل الحزم (حتى اللي من غير أيقونة)", color = Dim, fontSize = 11.sp)
+        }
+        if (note.isNotBlank()) {
+            Text(note, color = Accent, fontSize = 11.sp)
+        }
+        Spacer(Modifier.height(4.dp))
+        LazyColumn(Modifier.fillMaxWidth().weight(1f)) {
+            items(filtered) { e ->
+                Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+                    Text(
+                        e.label + if (e.hasLauncher) "" else "  (من غير أيقونة)",
+                        color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold
+                    )
+                    Text(e.pkg, color = Dim, fontSize = 11.sp, fontFamily = FontFamily.Monospace)
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        TextButton(onClick = {
+                            copy(ctx, e.pkg)
+                            note = "اتنسخ: ${e.pkg}"
+                        }) { Text("انسخ", fontSize = 11.sp) }
+                        TextButton(onClick = {
+                            PkgOverrides.set(ctx, "gemini", e.pkg)
+                            note = "جيمناي هيستخدم ${e.pkg}"
+                        }) { Text("للمبرمج/جيمناي", fontSize = 11.sp) }
+                        TextButton(onClick = {
+                            PkgOverrides.set(ctx, "chatgpt", e.pkg)
+                            note = "شات جيبتي هيستخدم ${e.pkg}"
+                        }) { Text("للمراجع/شات", fontSize = 11.sp) }
+                    }
+                }
+                HorizontalDivider(color = Color(0xFF232A34))
+            }
+        }
+    }
+}
+
+@Composable
+private fun DebugScreen() {
+    val ctx = LocalContext.current
+    val shot by Capture.shot.collectAsState()
+    val countdown by Capture.countdown.collectAsState()
+    var instant by remember { mutableStateOf("") }
+    var nonce by remember { mutableStateOf(0) }
+
+    LaunchedEffect(nonce) {
+        if (nonce == 0) return@LaunchedEffect
+        instant = withContext(Dispatchers.Default) { Foreground.refresh() + "\n\n" + Nodes.dump() }
+    }
+
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Card(colors = CardDefaults.cardColors(containerColor = Panel)) {
-            Column(Modifier.padding(12.dp)) {
-                Text("شاشة تشخيص", color = Accent, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(4.dp))
-                Text("التطبيق اللي في المقدمة: ${pkg.ifBlank { "مش معروف" }}", color = Dim, fontSize = 12.sp)
+            Column(Modifier.padding(10.dp)) {
+                Text("تشخيص الشاشة", color = Accent, fontWeight = FontWeight.Bold)
+                Text(
+                    "دوس «صوّر بعد 5 ثواني»، وانت بتروح تفتح التطبيق اللي عايزه (جيمناي مثلاً) وتسيب الموبايل. " +
+                        "في آخر العد بنصوّر الشاشة اللي قدامك، وبعدين ترجع هنا تلاقي الشجرة.",
+                    color = Dim, fontSize = 11.sp
+                )
                 Spacer(Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = { nonce++ }, enabled = !busy) { Text(if (busy) "…" else "تحديث") }
-                    OutlinedButton(onClick = { copy(ctx, dump) }) { Text("انسخ الشجرة") }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Button(onClick = { Capture.start(5) }, enabled = countdown == 0) {
+                        Text(if (countdown > 0) "استنى… $countdown" else "صوّر بعد 5 ثواني")
+                    }
+                    OutlinedButton(onClick = { nonce++ }) { Text("صوّر فورًا") }
+                }
+                if (countdown > 0) {
+                    Spacer(Modifier.height(6.dp))
+                    Text("افتح التطبيق التاني دلوقتي. فاضل $countdown ثانية.", color = Warn, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }
+
         Spacer(Modifier.height(10.dp))
-        Text("افتح جيمناي، وارجع هنا، ودوس تحديث. الشجرة دي هي اللي بتبني عليها المحوّلات.", color = Dim, fontSize = 11.sp)
-        Spacer(Modifier.height(8.dp))
-        Card(colors = CardDefaults.cardColors(containerColor = Panel)) {
-            SelectionContainer {
-                Text(
-                    dump,
-                    modifier = Modifier.fillMaxSize().padding(8.dp).verticalScroll(rememberScrollState()),
-                    color = Color(0xFFCBD5E1), fontSize = 10.sp, fontFamily = FontFamily.Monospace
-                )
+        val current = shot
+        if (current != null) {
+            Text("آخر تصوير: ${current.at} • الحزمة: ${current.pkg}", color = Accent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(4.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                TextButton(onClick = { copy(ctx, current.dump) }) { Text("انسخ الشجرة") }
+                TextButton(onClick = { copy(ctx, current.pkg) }) { Text("انسخ اسم الحزمة") }
+                TextButton(onClick = { Capture.clear() }) { Text("امسح") }
+            }
+            Card(colors = CardDefaults.cardColors(containerColor = Panel)) {
+                SelectionContainer {
+                    Text(
+                        current.dump,
+                        modifier = Modifier.fillMaxWidth().heightIn(max = 520.dp).padding(8.dp).verticalScroll(rememberScrollState()),
+                        color = Color(0xFFCBD5E1), fontSize = 10.sp, fontFamily = FontFamily.Monospace
+                    )
+                }
+            }
+        } else {
+            Text("مفيش تصوير لسه. لو دوست «صوّر فورًا» هتصوّر فريق نفسه، فاستخدم زرار الخمس ثواني.", color = Dim, fontSize = 11.sp)
+        }
+
+        if (instant.isNotBlank()) {
+            Spacer(Modifier.height(10.dp))
+            Text("تصوير فوري", color = Warn, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            Card(colors = CardDefaults.cardColors(containerColor = Panel)) {
+                SelectionContainer {
+                    Text(
+                        instant,
+                        modifier = Modifier.fillMaxWidth().heightIn(max = 400.dp).padding(8.dp).verticalScroll(rememberScrollState()),
+                        color = Color(0xFFCBD5E1), fontSize = 10.sp, fontFamily = FontFamily.Monospace
+                    )
+                }
             }
         }
+        Spacer(Modifier.height(24.dp))
     }
 }
 

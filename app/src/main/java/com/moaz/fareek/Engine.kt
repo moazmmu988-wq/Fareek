@@ -99,7 +99,7 @@ object Engine {
                     _state.value = _state.value.copy(round = round, phase = Phase.CODING, status = "جولة $round: بكتب")
                     log("— جولة $round: ببعت للمبرمج ${coder.displayName}")
                     coder.sendPrompt(appCtx, prompt, ::log)
-                    code = coder.awaitReply(::log)
+                    code = coder.awaitReply(appCtx, ::log)
                     if (code.isBlank()) error("المبرمج رجّع رد فاضي.")
                     _state.value = _state.value.copy(code = code)
                     log("استلمت كود ${code.length} حرف")
@@ -107,7 +107,7 @@ object Engine {
                     _state.value = _state.value.copy(phase = Phase.REVIEWING, status = "جولة $round: بيراجع")
                     log("— ببعت الكود للمراجع ${reviewer.displayName}")
                     reviewer.sendPrompt(appCtx, reviewPrompt(task, code, round), ::log)
-                    review = reviewer.awaitReply(::log)
+                    review = reviewer.awaitReply(appCtx, ::log)
                     _state.value = _state.value.copy(review = review)
                     log("رأي المراجع: ${review.take(120).replace("\n", " ")}…")
 
