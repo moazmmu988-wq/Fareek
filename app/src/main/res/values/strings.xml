@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">فريق</string>
+    <string name="service_desc">فريق بيقرا الشاشة ويكتب فيها عشان يوصّل الشغل بين تطبيقات الذكاء الاصطناعي.</string>
+</resources>
