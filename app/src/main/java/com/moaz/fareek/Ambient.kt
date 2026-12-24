@@ -96,15 +96,22 @@ fun AmbientBackdrop(modifier: Modifier = Modifier) {
                 )
             }
         }
-        // توهج أزرق خفيف ورا منطقة الإجراء، بيربط الأزرار بالخلفية
-        drawRect(
-            brush = Brush.radialGradient(
-                colors = listOf(pal.accent.copy(alpha = 0.05f), Color.Transparent),
-                center = Offset(size.width * 0.5f, size.height * 0.82f),
-                radius = size.minDimension * 0.45f
-            ),
-            size = size
-        )
+        // توهج خفيف ورا منطقة الإجراء: أزرق في الكحلي، دافي في البني، ومن غير أي لون في الأسود
+        val glow = when (bgId) {
+            "brown" -> Color(0xFF8A6A3A)
+            "black" -> null
+            else -> pal.accent
+        }
+        if (glow != null) {
+            drawRect(
+                brush = Brush.radialGradient(
+                    colors = listOf(glow.copy(alpha = 0.05f), Color.Transparent),
+                    center = Offset(size.width * 0.5f, size.height * 0.82f),
+                    radius = size.minDimension * 0.45f
+                ),
+                size = size
+            )
+        }
         if (!resumed) return@Canvas
         // كرات بطيئة
         val t = if (Build.VERSION.SDK_INT >= 31) drift else drift * 0.6f
