@@ -208,7 +208,7 @@ object Engine {
                 keys = keys,
                 startIndex = start,
                 model = model,
-                system = roleSystem(role),
+                system = roleSystem(role, _state.value.platform),
                 user = prompt,
                 maxTokens = maxTokens,
                 onNote = { log(it) }
