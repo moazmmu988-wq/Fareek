@@ -45,13 +45,14 @@ val destinations = listOf(
  * ومؤشر واحد بيتزحلق بين الوجهات بحركة سبرينج.
  */
 @Composable
-fun GlassBottomBar(selected: Int, onSelect: (Int) -> Unit) {
+fun GlassBottomBar(selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
     val pal = palette()
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
+    BoxWithConstraints(modifier.fillMaxWidth()) {
         val barHeight = 66.dp
         val itemWidth = maxWidth / destinations.size
+        val pillWidth = 46.dp
         val pillOffset by animateDpAsState(
-            targetValue = itemWidth * selected,
+            targetValue = itemWidth * selected + (itemWidth - pillWidth) / 2,
             animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow),
             label = "pill"
         )
@@ -61,7 +62,7 @@ fun GlassBottomBar(selected: Int, onSelect: (Int) -> Unit) {
                 .padding(horizontal = 12.dp, vertical = 8.dp)
                 .height(barHeight)
                 .clip(RoundedCornerShape(22.dp))
-                .background(pal.surface.copy(alpha = 0.72f))
+                .background(pal.surface.copy(alpha = 0.58f))
         ) {
             // بلور حقيقي على 12+ (خلفية ضبابية للطبقة اللي ورا الشريط)
             if (Build.VERSION.SDK_INT >= 31) {
@@ -79,15 +80,30 @@ fun GlassBottomBar(selected: Int, onSelect: (Int) -> Unit) {
                     .height(1.dp)
                     .background(Brush.horizontalGradient(listOf(Color.Transparent, Color.White.copy(alpha = 0.16f), Color.Transparent)))
             )
-            // المؤشر
+            // وهج بلوري جوّه الشريط (بيدي إحساس الزجاج)
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(barHeight)
+                    .blur(26.dp)
+                    .background(
+                        Brush.horizontalGradient(
+                            listOf(
+                                pal.accent.copy(alpha = 0.20f),
+                                Color.Transparent,
+                                pal.accentSoft.copy(alpha = 0.16f)
+                            )
+                        )
+                    )
+            )
+            // المؤشر: كبسولة رفيعة حوالين الأيقونة
             Box(
                 Modifier
                     .offset(x = pillOffset)
-                    .padding(horizontal = 6.dp)
-                    .size(width = itemWidth - 12.dp, height = barHeight - 12.dp)
                     .align(Alignment.CenterStart)
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(Brush.horizontalGradient(listOf(pal.accent, pal.accentSoft)))
+                    .size(width = pillWidth, height = barHeight - 18.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(Brush.verticalGradient(listOf(pal.accent, pal.accentSoft)))
             )
             Row(Modifier.matchParentSize(), verticalAlignment = Alignment.CenterVertically) {
                 destinations.forEach { d ->
@@ -100,13 +116,17 @@ fun GlassBottomBar(selected: Int, onSelect: (Int) -> Unit) {
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Box(Modifier.height(barHeight / 2), contentAlignment = Alignment.BottomCenter) {
-                            Text(d.glyph, fontSize = 17.sp, color = if (isSelected) Color.White else pal.textSecondary)
+                            Text(
+                                d.glyph,
+                                fontSize = if (isSelected) 19.sp else 17.sp,
+                                color = if (isSelected) Color.White else pal.textPrimary.copy(alpha = 0.78f)
+                            )
                         }
                         Box(Modifier.height(barHeight / 2), contentAlignment = Alignment.TopCenter) {
                             Text(
                                 androidx.compose.ui.res.stringResource(d.labelRes),
                                 fontSize = 11.sp,
-                                color = if (isSelected) Color.White else pal.textSecondary,
+                                color = if (isSelected) Color.White else pal.textPrimary.copy(alpha = 0.72f),
                                 fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal
                             )
                         }

@@ -14,8 +14,8 @@ android {
         applicationId = "com.moaz.fareek"
         minSdk = 26
         targetSdk = 35
-        versionCode = 12
-        versionName = "3.0"
+        versionCode = 13
+        versionName = "3.1"
         ndk { abiFilters += listOf("arm64-v8a") }
     }
 

@@ -37,8 +37,8 @@ object Tokens {
         surface = Color(0xFF12161F),
         elevated = Color(0xFF1A2030),
         hairline = Color(0x14FFFFFF),          // 8% white
-        accent = Color(0xFF6366F1),
-        accentSoft = Color(0xFFA855F7),
+        accent = Color(0xFF2563EB),
+        accentSoft = Color(0xFF3B82F6),
         onAccent = Color(0xFF0A0C10),
         textPrimary = Color(0xFFE9ECF5),
         textSecondary = Color(0xFF8A93A8),
@@ -52,8 +52,8 @@ object Tokens {
         surface = Color(0xFFFFFFFF),
         elevated = Color(0xFFF0F2F9),
         hairline = Color(0x14000000),
-        accent = Color(0xFF4F46E5),
-        accentSoft = Color(0xFF9333EA),
+        accent = Color(0xFF1D4ED8),
+        accentSoft = Color(0xFF3B82F6),
         onAccent = Color(0xFFFFFFFF),
         textPrimary = Color(0xFF111827),
         textSecondary = Color(0xFF5B6478),
@@ -63,10 +63,10 @@ object Tokens {
     )
 
     val accents = listOf(
-        "indigo" to Color(0xFF6366F1),
+        "blue" to Color(0xFF2563EB),
         "violet" to Color(0xFFA855F7),
-        "emerald" to Color(0xFF34D399),
-        "amber" to Color(0xFFFBBF24)
+        "indigo" to Color(0xFF6366F1),
+        "emerald" to Color(0xFF34D399)
     )
 
     fun accentOf(id: String): Color = accents.firstOrNull { it.first == id }?.second ?: accents[0].second

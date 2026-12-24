@@ -20,7 +20,7 @@ object UiPrefs {
     fun setTheme(ctx: Context, v: String) = p(ctx).edit().putString("theme", v).apply()
 
     // accent: "indigo" | "violet" | "emerald" | "amber"
-    fun accent(ctx: Context): String = p(ctx).getString("accent", "indigo") ?: "indigo"
+    fun accent(ctx: Context): String = p(ctx).getString("accent", "blue") ?: "blue"
     fun setAccent(ctx: Context, v: String) = p(ctx).edit().putString("accent", v).apply()
 
     // motion: "full" | "reduced"

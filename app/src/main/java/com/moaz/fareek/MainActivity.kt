@@ -10,6 +10,11 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -51,14 +56,15 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.io.File
 
-private val Bg = Color(0xFF0E1116)
-private val Panel = Color(0xFF171C24)
-private val Accent = Color(0xFF4ADE80)
-private val Blue = Color(0xFF60A5FA)
-private val Warn = Color(0xFFFBBF24)
-private val Red = Color(0xFFF87171)
-private val Dim = Color(0xFF9AA4B2)
-private val Body = Color(0xFFE2E8F0)
+// كل الألوان بقت من الپاليت (بتتغير مع الثيم ولون التمييز)
+private val Bg: Color @Composable get() = palette().background
+private val Panel: Color @Composable get() = palette().surface
+private val Accent: Color @Composable get() = palette().accent
+private val Blue: Color @Composable get() = palette().accentSoft
+private val Warn: Color @Composable get() = palette().warning
+private val Red: Color @Composable get() = palette().error
+private val Dim: Color @Composable get() = palette().textSecondary
+private val Body: Color @Composable get() = palette().textPrimary
 
 class MainActivity : ComponentActivity() {
     override fun attachBaseContext(newBase: android.content.Context) {
@@ -119,7 +125,7 @@ fun FareekApp(onUiChanged: () -> Unit) {
     }
 
     val pal = palette()
-    Column(Modifier.fillMaxSize()) {
+    Column(Modifier.fillMaxSize().statusBarsPadding()) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -149,6 +155,7 @@ fun FareekApp(onUiChanged: () -> Unit) {
             }
         }
         Box(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+            AmbientBackdrop()
             when (tab) {
                 0 -> WorkScreen()
                 1 -> AppsScreen()
@@ -160,7 +167,7 @@ fun FareekApp(onUiChanged: () -> Unit) {
                 }
             }
         }
-        GlassBottomBar(selected = tab, onSelect = { tab = it; sub = 0 })
+        GlassBottomBar(selected = tab, onSelect = { tab = it; sub = 0 }, modifier = Modifier.navigationBarsPadding())
     }
 }
 
@@ -174,11 +181,16 @@ private fun ServiceBanner() {
             delay(1000)
         }
     }
-    Card(colors = CardDefaults.cardColors(containerColor = if (on) Color(0xFF12281C) else Color(0xFF2A1D12))) {
+    val pal = palette()
+    Card(
+        colors = CardDefaults.cardColors(
+            containerColor = if (on) pal.success.copy(alpha = 0.12f) else pal.warning.copy(alpha = 0.12f)
+        )
+    ) {
         Column(Modifier.padding(10.dp)) {
             Text(
                 if (on) "خدمة إمكانية الوصول شغالة" else "خدمة إمكانية الوصول مقفولة",
-                color = if (on) Accent else Warn, fontWeight = FontWeight.Bold
+                color = if (on) pal.success else pal.warning, fontWeight = FontWeight.Bold
             )
             Text(
                 if (on) "فريق يقدر يقرا الشاشة ويكتب فيها."
@@ -317,14 +329,25 @@ private fun WorkScreen() {
             }, modifier = Modifier.fillMaxWidth(),
                 colors = ButtonDefaults.buttonColors(containerColor = Red)) { Text("وقّف") }
         } else {
-            Button(
-                onClick = {
-                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                    Engine.start(ctx, task, state.maxRounds)
-                },
-                modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = Color(0xFF06210F))
-            ) { Text("ابدأ", fontWeight = FontWeight.Bold) }
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(Tokens.rMedium))
+                    .background(Brush.horizontalGradient(listOf(palette().accent, palette().accentSoft)))
+            ) {
+                Button(
+                    onClick = {
+                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                        Engine.start(ctx, task, state.maxRounds)
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color.Transparent,
+                        contentColor = palette().onAccent
+                    ),
+                    elevation = ButtonDefaults.buttonElevation(0.dp)
+                ) { Text("ابدأ", fontWeight = FontWeight.Bold) }
+            }
         }
 
         Spacer(Modifier.height(8.dp))
