@@ -36,7 +36,8 @@ data class RunState(
     val phase: Phase = Phase.IDLE,
     val round: Int = 0,
     val maxRounds: Int = 3,
-    val status: String = "جاهز",
+    val statusKey: String = "ready",
+    val statusRound: Int = 0,
     val log: List<String> = emptyList(),
     val plan: String = "",
     val code: String = "",
@@ -78,7 +79,7 @@ object Engine {
     fun stop() {
         job?.cancel()
         job = null
-        _state.value = _state.value.copy(running = false, phase = Phase.STOPPED, status = "وقفت الشغل")
+        _state.value = _state.value.copy(running = false, phase = Phase.STOPPED, statusKey = "stopped")
         log("وقفت")
     }
 
@@ -87,7 +88,7 @@ object Engine {
         if (cur.running) return
         _state.value = cur.copy(
             running = true, phase = Phase.IDLE, round = 0, log = emptyList(), plan = "", code = "",
-            review = "", status = "ببدأ", maxRounds = maxRounds.coerceIn(1, 10),
+            review = "", statusKey = "starting", maxRounds = maxRounds.coerceIn(1, 10),
             files = emptyList(), zipPath = "", runDir = ""
         )
         val appCtx = ctx.applicationContext
@@ -106,7 +107,7 @@ object Engine {
                 log("المهمة: ${task.take(80)}${if (task.length > 80) "…" else ""}")
                 log("المخطط: ${cur.planner.display()} • المبرمج: ${cur.coder.display()} • المراجع: ${cur.reviewer.display()} • الجولات: ${cur.maxRounds}")
 
-                _state.value = _state.value.copy(phase = Phase.PLANNING, status = "بيتخطط")
+                _state.value = _state.value.copy(phase = Phase.PLANNING, statusKey = "planning")
                 log("— المخطط بيحضّر الخطة")
                 plan = ask(appCtx, "المخطط", cur.planner, plannerPrompt(task), ::log)
                 _state.value = _state.value.copy(plan = plan)
@@ -117,14 +118,14 @@ object Engine {
                 while (round < maxRounds) {
                     if (!FareekService.isRunning()) error("خدمة إمكانية الوصول اتقفلت في نص الشغل. شغّلها وابدأ تاني.")
                     round++
-                    _state.value = _state.value.copy(round = round, phase = Phase.CODING, status = "جولة $round: بيكتب")
+                    _state.value = _state.value.copy(round = round, phase = Phase.CODING, statusKey = "coding", statusRound = round)
                     log("— جولة $round: المبرمج بيكتب على الخطة")
                     code = ask(appCtx, "المبرمج", cur.coder, coderPrompt(task, plan), ::log)
                     if (code.isBlank()) error("المبرمج رجّع رد فاضي.")
                     _state.value = _state.value.copy(code = code)
                     log("استلمت كود ${code.length} حرف")
 
-                    _state.value = _state.value.copy(phase = Phase.REVIEWING, status = "جولة $round: بيراجع")
+                    _state.value = _state.value.copy(phase = Phase.REVIEWING, statusKey = "reviewing", statusRound = round)
                     log("— المراجع بيراجع الكود والخطة")
                     val review = ask(appCtx, "المراجع", cur.reviewer, reviewPrompt(task, plan, code, round), ::log)
                     _state.value = _state.value.copy(review = review)
@@ -136,13 +137,13 @@ object Engine {
                         LoopDecision.PASS -> {
                             log("المراجع عدّى الكود ✅")
                             saveFiles(appCtx, task, code)
-                            _state.value = _state.value.copy(running = false, phase = Phase.DONE, status = "خلصنا: الكود عدّى المراجعة")
+                            _state.value = _state.value.copy(running = false, phase = Phase.DONE, statusKey = "done")
                             return@launch
                         }
                         LoopDecision.FIX -> {
                             if (planBad) {
                                 log("المراجع شايف إن الخطة نفسها غلط، هرجّعها للمخطط")
-                                _state.value = _state.value.copy(phase = Phase.PLANNING, status = "جولة $round: إعادة تخطيط")
+                                _state.value = _state.value.copy(phase = Phase.PLANNING, statusKey = "replanning", statusRound = round)
                                 plan = ask(appCtx, "المخطط", cur.planner, replanPrompt(task, plan, review), ::log)
                                 _state.value = _state.value.copy(plan = plan)
                                 log("الخطة الجديدة: ${plan.take(140).replace("\n", " ")}…")
@@ -159,7 +160,7 @@ object Engine {
 
                 log("خلصت الجولات ($maxRounds) والكود لسه مش عدّي.")
                 if (code.isNotBlank()) saveFiles(appCtx, task, code)
-                _state.value = _state.value.copy(running = false, phase = Phase.FAILED, status = "خلصت الجولات والمراجعة لسه فيها ملاحظات")
+                _state.value = _state.value.copy(running = false, phase = Phase.FAILED, statusKey = "exhausted")
             } catch (c: CancellationException) {
                 throw c
             } catch (e: Exception) {

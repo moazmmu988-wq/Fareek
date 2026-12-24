@@ -53,4 +53,13 @@
     <string name="pick_coder">اختار اللي يكتب الكود</string>
     <string name="pick_reviewer">اختار اللي يراجع</string>
     <string name="settings_diagnostics_open">افتح شاشة التشخيص</string>
+    <string name="status_ready">جاهز</string>
+    <string name="status_starting">ببدأ</string>
+    <string name="status_planning">بيتخطط</string>
+    <string name="status_coding">جولة %1$d: بيكتب</string>
+    <string name="status_reviewing">جولة %1$d: بيراجع</string>
+    <string name="status_replanning">جولة %1$d: إعادة تخطيط</string>
+    <string name="status_done">خلصنا: الكود عدّى المراجعة</string>
+    <string name="status_exhausted">خلصت الجولات والمراجعة لسه فيها ملاحظات</string>
+    <string name="status_stopped">وقفت الشغل</string>
 </resources>

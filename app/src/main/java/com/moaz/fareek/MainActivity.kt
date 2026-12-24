@@ -178,6 +178,23 @@ fun FareekApp(onUiChanged: () -> Unit) {
     }
 }
 
+/** نص الحالة بيتبني من الموارد، والمحرّك مبقى بيبعت مفتاح بدل نص جاهز. */
+@Composable
+private fun statusText(state: RunState): String {
+    val res = when (state.statusKey) {
+        "starting" -> R.string.status_starting
+        "planning" -> R.string.status_planning
+        "coding" -> R.string.status_coding
+        "reviewing" -> R.string.status_reviewing
+        "replanning" -> R.string.status_replanning
+        "done" -> R.string.status_done
+        "exhausted" -> R.string.status_exhausted
+        "stopped" -> R.string.status_stopped
+        else -> R.string.status_ready
+    }
+    return if (state.statusRound > 0) stringResource(res, state.statusRound) else stringResource(res)
+}
+
 @Composable
 private fun ServiceBanner() {
     val ctx = LocalContext.current
@@ -366,7 +383,7 @@ internal fun WorkScreen() {
             if (state.running) WorkingIndicator(Modifier.size(34.dp))
             if (state.phase == Phase.DONE) DoneMark(Modifier.size(34.dp))
             Spacer(Modifier.width(4.dp))
-            Text(state.status, color = if (state.phase == Phase.FAILED) Red else Blue, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            Text(statusText(state), color = if (state.phase == Phase.FAILED) Red else Blue, fontSize = 12.sp, fontWeight = FontWeight.Bold)
         }
 
         if (state.plan.isNotBlank()) {

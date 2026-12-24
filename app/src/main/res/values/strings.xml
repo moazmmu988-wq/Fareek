@@ -53,4 +53,13 @@
     <string name="pick_coder">Who writes the code</string>
     <string name="pick_reviewer">Who reviews</string>
     <string name="settings_diagnostics_open">Open the diagnostics screen</string>
+    <string name="status_ready">Ready</string>
+    <string name="status_starting">Starting</string>
+    <string name="status_planning">Planning</string>
+    <string name="status_coding">Round %1$d: writing</string>
+    <string name="status_reviewing">Round %1$d: reviewing</string>
+    <string name="status_replanning">Round %1$d: replanning</string>
+    <string name="status_done">Done: the code passed review</string>
+    <string name="status_exhausted">Rounds finished and review still has notes</string>
+    <string name="status_stopped">Stopped</string>
 </resources>
