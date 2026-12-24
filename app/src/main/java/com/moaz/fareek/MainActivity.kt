@@ -247,7 +247,7 @@ private fun RoleRow(title: String, cfg: RoleCfg, onChange: () -> Unit) {
 }
 
 @Composable
-private fun WorkScreen() {
+internal fun WorkScreen() {
     val ctx = LocalContext.current
     val state by Engine.state.collectAsState()
     var task by remember { mutableStateOf("") }
@@ -521,7 +521,7 @@ private fun AppPickerDialog(
 }
 
 @Composable
-private fun AppsScreen() {
+internal fun AppsScreen() {
     val ctx = LocalContext.current
     var query by remember { mutableStateOf("") }
     var showAll by remember { mutableStateOf(false) }
@@ -629,7 +629,7 @@ private fun ModelRow(
 }
 
 @Composable
-private fun ApiScreen() {
+internal fun ApiScreen() {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var model by remember { mutableStateOf(ApiKeyStore.model(ctx)) }
@@ -748,7 +748,7 @@ private fun ApiScreen() {
 }
 
 @Composable
-private fun BrainScreen() {
+internal fun BrainScreen() {
     val ctx = LocalContext.current
     val st by LocalBrain.state.collectAsState()
     val scope = rememberCoroutineScope()
@@ -882,7 +882,7 @@ private fun BrainScreen() {
 }
 
 @Composable
-private fun DebugScreen() {
+internal fun DebugScreen() {
     val ctx = LocalContext.current
     val shot by Capture.shot.collectAsState()
     val countdown by Capture.countdown.collectAsState()

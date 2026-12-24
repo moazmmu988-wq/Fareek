@@ -1,0 +1,72 @@
+package com.moaz.fareek
+
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.unit.LayoutDirection
+import com.github.takahirom.roborazzi.captureRoboImage
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w411dp-h891dp-xxhdpi")
+class ScreenshotTest {
+
+    @get:Rule
+    val compose = createComposeRule()
+
+    private fun shot(name: String, dir: LayoutDirection, content: @androidx.compose.runtime.Composable () -> Unit) {
+        compose.setContent {
+            FareekTheme(themeMode = "dark", accentId = "blue") {
+                CompositionLocalProvider(LocalLayoutDirection provides dir) {
+                    Surface(color = palette().background, modifier = Modifier.fillMaxSize()) { content() }
+                }
+            }
+        }
+        compose.onRoot().captureRoboImage("build/screenshots/$name.png")
+    }
+
+    @Test
+    fun work_arabic() = shot("work_ar", LayoutDirection.Rtl) { WorkScreen() }
+
+    @Test
+    fun work_english() = shot("work_en", LayoutDirection.Ltr) { WorkScreen() }
+
+    @Test
+    fun settings_arabic() = shot("settings_ar", LayoutDirection.Rtl) {
+        SettingsScreen(onDiagnostics = {}, onChanged = {})
+    }
+
+    @Test
+    fun settings_english() = shot("settings_en", LayoutDirection.Ltr) {
+        SettingsScreen(onDiagnostics = {}, onChanged = {})
+    }
+
+    @Test
+    fun apps() = shot("apps", LayoutDirection.Rtl) { AppsScreen() }
+
+    @Test
+    fun brain() = shot("brain", LayoutDirection.Rtl) { BrainScreen() }
+
+    @Test
+    fun api() = shot("api", LayoutDirection.Rtl) { ApiScreen() }
+
+    @Test
+    fun splash_mid() = shot("splash_mid", LayoutDirection.Rtl) {
+        SplashArt(Modifier.fillMaxSize())
+    }
+
+    @Test
+    fun bottomBar() = shot("bottom_bar", LayoutDirection.Rtl) {
+        GlassBottomBar(selected = 0, onSelect = {}, hazeState = dev.chrisbanes.haze.HazeState())
+    }
+}
