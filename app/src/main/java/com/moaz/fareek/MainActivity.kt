@@ -30,6 +30,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -79,14 +80,16 @@ fun FareekApp() {
         TabRow(selectedTabIndex = tab, containerColor = Panel, contentColor = Accent) {
             Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text("الشغل") })
             Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text("التطبيقات") })
-            Tab(selected = tab == 2, onClick = { tab = 2 }, text = { Text("الدماغ") })
-            Tab(selected = tab == 3, onClick = { tab = 3 }, text = { Text("تشخيص") })
+            Tab(selected = tab == 2, onClick = { tab = 2 }, text = { Text("API") })
+            Tab(selected = tab == 3, onClick = { tab = 3 }, text = { Text("الدماغ") })
+            Tab(selected = tab == 4, onClick = { tab = 4 }, text = { Text("تشخيص") })
         }
         Spacer(Modifier.height(10.dp))
         when (tab) {
             0 -> WorkScreen()
             1 -> AppsScreen()
-            2 -> BrainScreen()
+            2 -> ApiScreen()
+            3 -> BrainScreen()
             else -> DebugScreen()
         }
     }
@@ -126,7 +129,12 @@ private fun RoleRow(title: String, cfg: RoleCfg, onChange: () -> Unit) {
     val ctx = LocalContext.current
     Card(colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth()) {
         Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (cfg.brain) {
+            if (cfg.mode == MODE_API) {
+                Box(
+                    Modifier.size(34.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xFF1B2A3A)),
+                    contentAlignment = Alignment.Center
+                ) { Text("G", fontSize = 16.sp, color = Blue, fontWeight = FontWeight.Bold) }
+            } else if (cfg.mode == MODE_BRAIN) {
                 Box(
                     Modifier.size(34.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xFF12281C)),
                     contentAlignment = Alignment.Center
@@ -142,7 +150,7 @@ private fun RoleRow(title: String, cfg: RoleCfg, onChange: () -> Unit) {
                     color = if (cfg.configured()) Color.White else Warn,
                     fontSize = 13.sp, fontWeight = FontWeight.Bold
                 )
-                if (!cfg.brain && cfg.pkg.isNotBlank()) {
+                if (cfg.mode == MODE_APP && cfg.pkg.isNotBlank()) {
                     Text(cfg.pkg, color = Dim, fontSize = 10.sp, fontFamily = FontFamily.Monospace)
                 }
             }
@@ -172,11 +180,15 @@ private fun WorkScreen() {
                 else -> "اختار اللي يراجع"
             },
             onPick = { e ->
-                applyRole(ctx, role, RoleCfg(pkg = e.pkg, label = e.label, brain = false))
+                applyRole(ctx, role, RoleCfg(pkg = e.pkg, label = e.label, mode = MODE_APP))
                 picking = ""
             },
             onBrain = {
-                applyRole(ctx, role, RoleCfg(brain = true))
+                applyRole(ctx, role, RoleCfg(mode = MODE_BRAIN))
+                picking = ""
+            },
+            onApi = {
+                applyRole(ctx, role, RoleCfg(mode = MODE_API))
                 picking = ""
             },
             onDismiss = { picking = "" }
@@ -323,6 +335,7 @@ private fun AppPickerDialog(
     title: String,
     onPick: (Apps.Entry) -> Unit,
     onBrain: () -> Unit,
+    onApi: () -> Unit,
     onDismiss: () -> Unit
 ) {
     val ctx = LocalContext.current
@@ -338,8 +351,12 @@ private fun AppPickerDialog(
             Column(Modifier.padding(12.dp)) {
                 Text(title, color = Accent, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(6.dp))
+                Button(onClick = onApi, modifier = Modifier.fillMaxWidth()) {
+                    Text("Gemini API (الأساسي والأسرع)", fontSize = 12.sp)
+                }
+                Spacer(Modifier.height(4.dp))
                 OutlinedButton(onClick = onBrain, modifier = Modifier.fillMaxWidth()) {
-                    Text("🧠 استخدم الدماغ المحلي بدل تطبيق", fontSize = 12.sp)
+                    Text("🧠 الدماغ المحلي (بدون نت، أبطأ)", fontSize = 12.sp)
                 }
                 Text("الدماغ المحلي أضعف من التطبيقات، بس شغال من غير نت.", color = Dim, fontSize = 10.sp)
                 Spacer(Modifier.height(6.dp))
@@ -424,15 +441,15 @@ private fun AppsScreen() {
                 Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                     TextButton(onClick = { copy(ctx, e.pkg); note = "اتنسخ: ${e.pkg}" }) { Text("انسخ", fontSize = 11.sp) }
                     TextButton(onClick = {
-                        applyRole(ctx, "planner", RoleCfg(pkg = e.pkg, label = e.label))
+                        applyRole(ctx, "planner", RoleCfg(pkg = e.pkg, label = e.label, mode = MODE_APP))
                         note = "المخطط بقى ${e.label}"
                     }) { Text("مخطط", fontSize = 11.sp) }
                     TextButton(onClick = {
-                        applyRole(ctx, "coder", RoleCfg(pkg = e.pkg, label = e.label))
+                        applyRole(ctx, "coder", RoleCfg(pkg = e.pkg, label = e.label, mode = MODE_APP))
                         note = "المبرمج بقى ${e.label}"
                     }) { Text("مبرمج", fontSize = 11.sp) }
                     TextButton(onClick = {
-                        applyRole(ctx, "reviewer", RoleCfg(pkg = e.pkg, label = e.label))
+                        applyRole(ctx, "reviewer", RoleCfg(pkg = e.pkg, label = e.label, mode = MODE_APP))
                         note = "المراجع بقى ${e.label}"
                     }) { Text("مراجع", fontSize = 11.sp) }
                 }
@@ -483,6 +500,94 @@ private fun ModelRow(
                 if (downloaded) OutlinedButton(onClick = onDelete) { Text("امسح", fontSize = 12.sp) }
             }
         }
+    }
+}
+
+@Composable
+private fun ApiScreen() {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var key by remember { mutableStateOf(ApiKeyStore.key(ctx)) }
+    var model by remember { mutableStateOf(ApiKeyStore.model(ctx)) }
+    var busy by remember { mutableStateOf(false) }
+    var result by remember { mutableStateOf("") }
+
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        Card(colors = CardDefaults.cardColors(containerColor = Panel)) {
+            Column(Modifier.padding(10.dp)) {
+                Text("Gemini API", color = Accent, fontWeight = FontWeight.Bold)
+                Text(
+                    "ده المسار الأساسي: التطبيق بينادي Gemini بمفتاحك المجاني من AI Studio. " +
+                        "أسرع بكتير من إنه يكتب جوه التطبيقات، ومحتاج نت. المفتاح بيتخزن مشفّر على الجهاز " +
+                        "ومش بيظهر في أي لوج ولا في أي ملف بيتشارك.",
+                    color = Dim, fontSize = 11.sp
+                )
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = key,
+                    onValueChange = { key = it; ApiKeyStore.setKey(ctx, it) },
+                    label = { Text("مفتاح Gemini") },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    textStyle = LocalTextStyle.current.copy(fontFamily = FontFamily.Monospace, fontSize = 12.sp)
+                )
+                Text("المخزّن: ${ApiKeyStore.masked(ctx)}", color = Dim, fontSize = 10.sp)
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = model,
+                    onValueChange = { model = it; ApiKeyStore.setModel(ctx, it) },
+                    label = { Text("الموديل") },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    textStyle = LocalTextStyle.current.copy(fontFamily = FontFamily.Monospace, fontSize = 12.sp)
+                )
+                Spacer(Modifier.height(8.dp))
+                Button(
+                    onClick = {
+                        busy = true
+                        result = "بجرّب…"
+                        scope.launch {
+                            val r = GeminiApi.generate(
+                                UrlConnectionTransport(),
+                                ApiKeyStore.key(ctx),
+                                ApiKeyStore.model(ctx),
+                                "انت مساعد مختصر.",
+                                "اكتب كلمة: تمام",
+                                16
+                            )
+                            result = if (r.ok) {
+                                "شغال ✓ • ${r.latencyMs} مللي • برومبت ${r.promptTokens} • رد ${r.outputTokens} توكن\nالرد: ${r.text.take(80)}"
+                            } else {
+                                "فشل: ${r.errorMessage}\n(${r.errorKind}, محاولات ${r.attempts}, ${r.latencyMs} مللي)"
+                            }
+                            busy = false
+                        }
+                    },
+                    enabled = !busy
+                ) { Text(if (busy) "…" else "جرّب المفتاح", fontSize = 12.sp) }
+            }
+        }
+        if (result.isNotBlank()) {
+            Spacer(Modifier.height(10.dp))
+            Card(colors = CardDefaults.cardColors(containerColor = if (result.startsWith("شغال")) Color(0xFF12281C) else Color(0xFF2A1D12))) {
+                SelectionContainer {
+                    Text(result, modifier = Modifier.fillMaxWidth().padding(10.dp), color = Body, fontSize = 11.sp, fontFamily = FontFamily.Monospace)
+                }
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF2A1D12))) {
+            Column(Modifier.padding(10.dp)) {
+                Text("الأدوار", color = Warn, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                Text(
+                    "التلات أدوار (مخطط/مبرمج/مراجع) بتستخدم المفتاح ده افتراضيًا. تقدر تحوّل أي دور لتطبيق " +
+                        "على الموبايل أو للدماغ المحلي من تاب الشغل → غيّر.",
+                    color = Dim, fontSize = 11.sp
+                )
+            }
+        }
+        Spacer(Modifier.height(24.dp))
     }
 }
 
@@ -733,43 +838,17 @@ private fun pkgOf(id: String): String = Adapters.known.firstOrNull { it.id == id
 
 private fun bootstrapSelection(ctx: Context) {
     val st = Engine.state.value
-
     if (!st.planner.configured()) {
         val saved = Sel.get(ctx, "planner")
-        if (saved.configured()) {
-            Engine.setPlanner(saved)
-        } else {
-            val deep = pkgOf("deepseek")
-            val gem = pkgOf("gemini")
-            val gpt = pkgOf("chatgpt")
-            when {
-                installed(ctx, deep) -> Engine.setPlanner(RoleCfg(deep, "ديب سيك"))
-                installed(ctx, gem) -> Engine.setPlanner(RoleCfg(gem, "جيمناي"))
-                installed(ctx, gpt) -> Engine.setPlanner(RoleCfg(gpt, "شات جيبتي"))
-            }
-        }
+        Engine.setPlanner(if (saved.configured() && saved.mode.isNotBlank()) saved else RoleCfg(mode = MODE_API))
     }
     if (!st.coder.configured()) {
         val saved = Sel.get(ctx, "coder")
-        if (saved.configured()) {
-            Engine.setCoder(saved)
-        } else {
-            val gem = pkgOf("gemini")
-            if (installed(ctx, gem)) Engine.setCoder(RoleCfg(gem, "جيمناي"))
-        }
+        Engine.setCoder(if (saved.configured() && saved.mode.isNotBlank()) saved else RoleCfg(mode = MODE_API))
     }
     if (!Engine.state.value.reviewer.configured()) {
         val saved = Sel.get(ctx, "reviewer")
-        if (saved.configured()) {
-            Engine.setReviewer(saved)
-        } else {
-            val gpt = pkgOf("chatgpt")
-            val gem = pkgOf("gemini")
-            when {
-                installed(ctx, gpt) -> Engine.setReviewer(RoleCfg(gpt, "شات جيبتي"))
-                installed(ctx, gem) -> Engine.setReviewer(RoleCfg(gem, "جيمناي"))
-            }
-        }
+        Engine.setReviewer(if (saved.configured() && saved.mode.isNotBlank()) saved else RoleCfg(mode = MODE_API))
     }
 }
 

@@ -11,14 +11,14 @@ object Sel {
     fun get(ctx: Context, role: String): RoleCfg = RoleCfg(
         pkg = prefs(ctx).getString("${role}_pkg", "") ?: "",
         label = prefs(ctx).getString("${role}_label", "") ?: "",
-        brain = prefs(ctx).getBoolean("${role}_brain", false)
-    )
+        mode = prefs(ctx).getString("${role}_mode", "") ?: ""
+    ).let { if (it.mode.isBlank()) it.copy(mode = MODE_API) else it }
 
     fun set(ctx: Context, role: String, cfg: RoleCfg) {
         prefs(ctx).edit()
             .putString("${role}_pkg", cfg.pkg)
             .putString("${role}_label", cfg.label)
-            .putBoolean("${role}_brain", cfg.brain)
+            .putString("${role}_mode", cfg.mode)
             .apply()
     }
 }

@@ -16,10 +16,19 @@ import java.util.Locale
 
 enum class Phase { IDLE, PLANNING, CODING, REVIEWING, DONE, FAILED, STOPPED }
 
-/** دور في الفريق: يا تطبيق على الموبايل، يا الدماغ المحلي. */
-data class RoleCfg(val pkg: String = "", val label: String = "", val brain: Boolean = false) {
-    fun configured(): Boolean = brain || pkg.isNotBlank()
-    fun display(): String = if (brain) "الدماغ المحلي" else label.ifBlank { pkg.ifBlank { "مش مختار" } }
+const val MODE_API = "api"
+const val MODE_APP = "app"
+const val MODE_BRAIN = "brain"
+
+/** دور في الفريق: Gemini API (الأساسي)، تطبيق على الموبايل، أو الدماغ المحلي. */
+data class RoleCfg(val pkg: String = "", val label: String = "", val mode: String = MODE_API) {
+    fun configured(): Boolean = mode != MODE_APP || pkg.isNotBlank()
+
+    fun display(): String = when (mode) {
+        MODE_API -> "Gemini API"
+        MODE_BRAIN -> "الدماغ المحلي"
+        else -> label.ifBlank { pkg.ifBlank { "مش مختار" } }
+    }
 }
 
 data class RunState(
@@ -52,6 +61,7 @@ object Engine {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var job: Job? = null
     private val clock = SimpleDateFormat("HH:mm:ss", Locale.US)
+    private val transport: HttpTransport = UrlConnectionTransport()
 
     fun log(line: String) {
         val stamp = clock.format(Date())
@@ -160,7 +170,13 @@ object Engine {
     }
 
     private fun checkBrainReady(ctx: Context, st: RunState) {
-        val anyBrain = st.planner.brain || st.coder.brain || st.reviewer.brain
+        val anyApi = listOf(st.planner, st.coder, st.reviewer).any { it.mode == MODE_API }
+        if (anyApi) {
+            check(ApiKeyStore.key(ctx).isNotBlank()) {
+                "مفيش مفتاح Gemini. حطه في تاب API الأول (مجاني من AI Studio)."
+            }
+        }
+        val anyBrain = listOf(st.planner, st.coder, st.reviewer).any { it.mode == MODE_BRAIN }
         if (!anyBrain) return
         check(LocalBrain.isDownloaded(ctx)) { "دور متحوّل على الدماغ المحلي، ومفيش موديل متحمّل. نزّله من تاب الدماغ." }
         check(LocalBrain.isReady(ctx)) { "الدماغ المحلي مش محمّل في الرام. افتح تاب الدماغ ودوس «حمّل الموديل في الرام»." }
@@ -174,11 +190,24 @@ object Engine {
         prompt: String,
         log: (String) -> Unit
     ): String {
-        if (cfg.brain) {
+        if (cfg.mode == MODE_BRAIN) {
             log("$role: الدماغ المحلي")
             val out = LocalBrain.roleText(prompt, if (role == "المبرمج") 700 else 420)
             log("$role (دماغ): ${out.length} حرف • ${LocalBrain.detailLine()}")
             return out
+        }
+        if (cfg.mode == MODE_API) {
+            val key = ApiKeyStore.key(ctx)
+            val model = ApiKeyStore.model(ctx)
+            val maxTokens = if (role == "المبرمج") 4096 else 1024
+            val system = roleSystem(role)
+            val r = GeminiApi.generate(transport, key, model, system, prompt, maxTokens)
+            if (!r.ok) throw AdapterException("$role (API) وقف: ${r.errorMessage}")
+            log(
+                "$role (API • $model): ${r.latencyMs} مللي • برومبت ${r.promptTokens} • رد ${r.outputTokens} توكن" +
+                    (if (r.attempts > 1) " • محاولات ${r.attempts}" else "")
+            )
+            return r.text
         }
         val adapter = Adapters.forPackage(cfg.pkg, cfg.label)
         if (!adapter.isInstalled(ctx)) throw AdapterException("تطبيق $role (${adapter.displayName}) مش متسطّب.")
@@ -206,6 +235,17 @@ object Engine {
         } catch (e: Exception) {
             log("مقدرتش أحفظ الملفات: ${e.message}")
         }
+    }
+
+    private fun roleSystem(role: String): String = when (role) {
+        "المخطط" -> "انت المخطط في فريق برمجة. بتاخد المهمة وترجّع خطة قصيرة مرقّمة: الملفات، الخطوات بالترتيب، " +
+            "وأي مكتبات أو قرارات مهمة. مفيش كود، مفيش مقدمات، في حدود 10 أسطر."
+        "المبرمج" -> "انت المبرمج في فريق برمجة. بتاخد المهمة والخطة وترجّع الكود كامل وجاهز للتشغيل، " +
+            "في بلوكات كود، وكل بلوك ملف لوحده، واسم الملف قبل البلوك أو في أول سطر تعليق جواه. " +
+            "متسألش أسئلة، اختار الحل المعقول وكمّل."
+        else -> "انت المراجع في فريق برمجة. بتراجع المهمة والخطة والكود. متخترعش مشاكل. " +
+            "لو الكود شغال ومكمّل المهمة اعدّيه. في آخر ردك اكتب سطر لوحده: VERDICT: PASS أو VERDICT: FAIL، " +
+            "ولو الخطة نفسها غلط اكتب كمان سطر: PLAN: BAD. ولو FAIL اكتب المشاكل مرقّمة مع الإصلاح."
     }
 
     private fun plannerPrompt(task: String): String = buildString {
