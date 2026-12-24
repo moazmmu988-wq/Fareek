@@ -70,9 +70,9 @@ fun AmbientBackdrop(modifier: Modifier = Modifier) {
         // توهج أزرق خفيف ورا منطقة الإجراء، بيربط الأزرار بالخلفية
         drawRect(
             brush = Brush.radialGradient(
-                colors = listOf(pal.accent.copy(alpha = 0.10f), Color.Transparent),
-                center = Offset(size.width * 0.5f, size.height * 0.8f),
-                radius = size.minDimension * 0.7f
+                colors = listOf(pal.accent.copy(alpha = 0.05f), Color.Transparent),
+                center = Offset(size.width * 0.5f, size.height * 0.82f),
+                radius = size.minDimension * 0.45f
             ),
             size = size
         )

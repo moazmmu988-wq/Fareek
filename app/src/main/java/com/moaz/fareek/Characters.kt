@@ -84,17 +84,15 @@ private fun DrawScope.drawAgent(skin: Skin, role: AgentRole, pose: AgentPose, ph
     // الجسم
     val torsoTop = 0.34f + breath
     val torsoH = 0.29f - breath
+    // صدر واسع + وسط أضيق: شكل جسم مش بالونة
+    val shoulderY = h * (torsoTop + 0.035f)
+    val waistY = h * (torsoTop + torsoH - 0.03f)
     val torso = Path().apply {
-        addRoundRect(
-            androidx.compose.ui.geometry.RoundRect(
-                left = w * 0.34f,
-                top = h * torsoTop,
-                right = w * 0.66f,
-                bottom = h * (torsoTop + torsoH),
-                radiusX = w * 0.10f,
-                radiusY = w * 0.10f
-            )
-        )
+        moveTo(w * 0.355f, shoulderY)
+        cubicTo(w * 0.355f, h * torsoTop, w * 0.645f, h * torsoTop, w * 0.645f, shoulderY)
+        lineTo(w * 0.588f, waistY)
+        cubicTo(w * 0.588f, h * (torsoTop + torsoH), w * 0.412f, h * (torsoTop + torsoH), w * 0.412f, waistY)
+        close()
     }
     drawPath(
         torso,
@@ -176,8 +174,8 @@ private fun DrawScope.drawAgent(skin: Skin, role: AgentRole, pose: AgentPose, ph
         AgentPose.THINKING -> {
             // الإيد اليمين على الدقن، والشمال مسنودة على الوسط
             drawLine(skin.main, shoulderR, p(0.72f, 0.52f), limb.width, StrokeCap.Round)
-            drawLine(skin.main, p(0.72f, 0.52f), p(0.60f, 0.30f + breath), limb.width, StrokeCap.Round)
-            drawCircle(skin.main, w * 0.035f, p(0.59f, 0.285f + breath))
+            drawLine(skin.main, p(0.72f, 0.52f), p(0.665f, 0.345f + breath), limb.width, StrokeCap.Round)
+            drawCircle(skin.main, w * 0.038f, p(0.655f, 0.325f + breath))
             drawLine(skin.main, shoulderL, p(0.30f, 0.55f), limb.width, StrokeCap.Round)
             drawLine(skin.main, p(0.30f, 0.55f), p(0.40f, 0.62f), limb.width, StrokeCap.Round)
         }
