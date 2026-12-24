@@ -507,32 +507,22 @@ private fun ModelRow(
 private fun ApiScreen() {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
-    var key by remember { mutableStateOf(ApiKeyStore.key(ctx)) }
     var model by remember { mutableStateOf(ApiKeyStore.model(ctx)) }
-    var busy by remember { mutableStateOf(false) }
-    var result by remember { mutableStateOf("") }
+    val keys = remember { mutableStateListOf(*Array(ApiKeys.SLOTS) { ApiKeys.key(ctx, it) }) }
+    val results = remember { mutableStateListOf(*Array(ApiKeys.SLOTS) { "" }) }
+    var busySlot by remember { mutableStateOf(-1) }
+    val roles = listOf("المخطط", "المبرمج", "المراجع")
+    val slots = remember { mutableStateListOf(*Array(3) { ApiKeys.slotFor(ctx, roles[it]) }) }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Card(colors = CardDefaults.cardColors(containerColor = Panel)) {
             Column(Modifier.padding(10.dp)) {
                 Text("Gemini API", color = Accent, fontWeight = FontWeight.Bold)
                 Text(
-                    "ده المسار الأساسي: التطبيق بينادي Gemini بمفتاحك المجاني من AI Studio. " +
-                        "أسرع بكتير من إنه يكتب جوه التطبيقات، ومحتاج نت. المفتاح بيتخزن مشفّر على الجهاز " +
-                        "ومش بيظهر في أي لوج ولا في أي ملف بيتشارك.",
+                    "المسار الأساسي: التطبيق بينادي Gemini بمفاتيحك المجانية. أسرع بكتير من الكتابة جوه التطبيقات، " +
+                        "ومحتاج نت. المفاتيح بتتخزن مشفّرة على الجهاز، ومش بتظهر في أي لوج ولا في أي ملف بيتشارك.",
                     color = Dim, fontSize = 11.sp
                 )
-                Spacer(Modifier.height(8.dp))
-                OutlinedTextField(
-                    value = key,
-                    onValueChange = { key = it; ApiKeyStore.setKey(ctx, it) },
-                    label = { Text("مفتاح Gemini") },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    visualTransformation = PasswordVisualTransformation(),
-                    textStyle = LocalTextStyle.current.copy(fontFamily = FontFamily.Monospace, fontSize = 12.sp)
-                )
-                Text("المخزّن: ${ApiKeyStore.masked(ctx)}", color = Dim, fontSize = 10.sp)
                 Spacer(Modifier.height(8.dp))
                 OutlinedTextField(
                     value = model,
@@ -542,51 +532,92 @@ private fun ApiScreen() {
                     singleLine = true,
                     textStyle = LocalTextStyle.current.copy(fontFamily = FontFamily.Monospace, fontSize = 12.sp)
                 )
-                Spacer(Modifier.height(8.dp))
-                Button(
-                    onClick = {
-                        busy = true
-                        result = "بجرّب…"
-                        scope.launch {
-                            val r = GeminiApi.generate(
-                                UrlConnectionTransport(),
-                                ApiKeyStore.key(ctx),
-                                ApiKeyStore.model(ctx),
-                                "انت مساعد مختصر.",
-                                "اكتب كلمة: تمام",
-                                16
-                            )
-                            result = if (r.ok) {
-                                "شغال ✓ • ${r.latencyMs} مللي • برومبت ${r.promptTokens} • رد ${r.outputTokens} توكن\nالرد: ${r.text.take(80)}"
-                            } else {
-                                "فشل: ${r.errorMessage}\n(${r.errorKind}, محاولات ${r.attempts}, ${r.latencyMs} مللي)"
-                            }
-                            busy = false
-                        }
-                    },
-                    enabled = !busy
-                ) { Text(if (busy) "…" else "جرّب المفتاح", fontSize = 12.sp) }
-            }
-        }
-        if (result.isNotBlank()) {
-            Spacer(Modifier.height(10.dp))
-            Card(colors = CardDefaults.cardColors(containerColor = if (result.startsWith("شغال")) Color(0xFF12281C) else Color(0xFF2A1D12))) {
-                SelectionContainer {
-                    Text(result, modifier = Modifier.fillMaxWidth().padding(10.dp), color = Body, fontSize = 11.sp, fontFamily = FontFamily.Monospace)
-                }
-            }
-        }
-        Spacer(Modifier.height(10.dp))
-        Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF2A1D12))) {
-            Column(Modifier.padding(10.dp)) {
-                Text("الأدوار", color = Warn, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                 Text(
-                    "التلات أدوار (مخطط/مبرمج/مراجع) بتستخدم المفتاح ده افتراضيًا. تقدر تحوّل أي دور لتطبيق " +
-                        "على الموبايل أو للدماغ المحلي من تاب الشغل → غيّر.",
-                    color = Dim, fontSize = 11.sp
+                    "الاحتياطي لو الموديل مش موجود: ${GeminiApi.FALLBACK_MODEL}",
+                    color = Dim, fontSize = 10.sp
                 )
             }
         }
+
+        Spacer(Modifier.height(8.dp))
+        Text("المفاتيح (${ApiKeys.SLOTS})", color = Dim, fontSize = 11.sp)
+        for (i in 0 until ApiKeys.SLOTS) {
+            Spacer(Modifier.height(6.dp))
+            Card(colors = CardDefaults.cardColors(containerColor = Panel)) {
+                Column(Modifier.padding(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("مفتاح #${i + 1}", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        Spacer(Modifier.weight(1f))
+                        Text(ApiKeys.masked(ctx, i), color = Dim, fontSize = 10.sp, fontFamily = FontFamily.Monospace)
+                    }
+                    OutlinedTextField(
+                        value = keys[i],
+                        onValueChange = { keys[i] = it; ApiKeys.setKey(ctx, i, it) },
+                        label = { Text("المفتاح") },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        textStyle = LocalTextStyle.current.copy(fontFamily = FontFamily.Monospace, fontSize = 12.sp)
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Button(
+                            onClick = {
+                                busySlot = i
+                                results[i] = "بجرّب…"
+                                scope.launch {
+                                    val r = GeminiApi.generate(
+                                        UrlConnectionTransport(),
+                                        keys[i],
+                                        model,
+                                        "انت مساعد مختصر.",
+                                        "اكتب كلمة: تمام",
+                                        16
+                                    )
+                                    results[i] = if (r.ok) {
+                                        "شغال ✓ • ${r.latencyMs} مللي • برومبت ${r.promptTokens} • رد ${r.outputTokens}"
+                                    } else {
+                                        "فشل: ${r.errorMessage}"
+                                    }
+                                    busySlot = -1
+                                }
+                            },
+                            enabled = busySlot == -1
+                        ) { Text(if (busySlot == i) "…" else "جرّب", fontSize = 12.sp) }
+                        Spacer(Modifier.width(8.dp))
+                        if (results[i].isNotBlank()) {
+                            Text(
+                                results[i],
+                                color = if (results[i].startsWith("شغال")) Accent else Warn,
+                                fontSize = 10.sp
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        Spacer(Modifier.height(10.dp))
+        Text("كل دور على أنهي مفتاح", color = Dim, fontSize = 11.sp)
+        roles.forEachIndexed { ri, role ->
+            Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(role, color = Body, fontSize = 12.sp, modifier = Modifier.width(70.dp))
+                for (s in 0 until ApiKeys.SLOTS) {
+                    FilterChip(
+                        selected = slots[ri] == s,
+                        onClick = {
+                            slots[ri] = s
+                            ApiKeys.setSlotFor(ctx, role, s)
+                        },
+                        label = { Text("#${s + 1}", fontSize = 11.sp) },
+                        modifier = Modifier.padding(horizontal = 2.dp)
+                    )
+                }
+            }
+        }
+        Text(
+            "لو مفتاح رجّع حصة خلصت، التطبيق بيلف على اللي بعده لوحده، واللوج بيقول أنهي مفتاح خدم.",
+            color = Dim, fontSize = 10.sp
+        )
         Spacer(Modifier.height(24.dp))
     }
 }

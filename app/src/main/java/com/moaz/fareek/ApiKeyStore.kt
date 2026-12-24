@@ -14,6 +14,8 @@ object ApiKeyStore {
     private const val KEY = "gemini_key"
     private const val MODEL = "gemini_model"
 
+    fun secretPrefs(ctx: Context): SharedPreferences = prefs(ctx)
+
     private fun prefs(ctx: Context): SharedPreferences = try {
         val master = MasterKey.Builder(ctx)
             .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)

@@ -147,3 +147,72 @@ class GeminiApiTest {
         assertEquals(1, t.calls)
     }
 }
+
+class KeyRotationTest {
+
+    private val okBody = """{"candidates":[{"content":{"parts":[{"text":"تمام"}]}}],"usageMetadata":{"promptTokenCount":5,"candidatesTokenCount":2}}"""
+    private val quota = """{"error":{"status":"RESOURCE_EXHAUSTED","message":"quota"}}"""
+    private val notFound = """{"error":{"status":"NOT_FOUND","message":"model not found"}}"""
+
+    @Test fun rotatesFromQuotaToNextKey() = runBlocking {
+        val t = FakeTransport(mutableListOf<Any>(HttpResponse(429, quota), HttpResponse(200, okBody)))
+        val r = GeminiApi.generateRotating(t, listOf("k0", "k1", "k2", "k3"), 0, "m", "s", "u", 10, sleep = { })
+        assertTrue(r.ok)
+        assertEquals(1, r.keyIndex)
+        assertEquals(2, t.calls)
+    }
+
+    @Test fun startsAtTheAssignedSlot() = runBlocking {
+        val t = FakeTransport(mutableListOf<Any>(HttpResponse(200, okBody)))
+        val r = GeminiApi.generateRotating(t, listOf("k0", "k1", "k2", "k3"), 2, "m", "s", "u", 10, sleep = { })
+        assertTrue(r.ok)
+        assertEquals(2, r.keyIndex)
+        assertEquals(1, t.calls)
+    }
+
+    @Test fun allKeysQuotaGivesClearMessage() = runBlocking {
+        val t = FakeTransport(mutableListOf<Any>(
+            HttpResponse(429, quota), HttpResponse(429, quota),
+            HttpResponse(429, quota), HttpResponse(429, quota)
+        ))
+        val r = GeminiApi.generateRotating(t, listOf("k0", "k1", "k2", "k3"), 0, "m", "s", "u", 10, sleep = { })
+        assertFalse(r.ok)
+        assertEquals(ApiErrorKind.QUOTA, r.errorKind)
+        assertTrue(r.errorMessage.contains("كل المفاتيح فشلت"))
+        assertTrue(r.errorMessage.contains("#1"))
+    }
+
+    @Test fun blankKeysAreSkipped() = runBlocking {
+        val t = FakeTransport(mutableListOf<Any>(HttpResponse(200, okBody)))
+        val r = GeminiApi.generateRotating(t, listOf("", "k1", "", ""), 0, "m", "s", "u", 10, sleep = { })
+        assertTrue(r.ok)
+        assertEquals(1, r.keyIndex)
+    }
+
+    @Test fun noKeysAtAllIsBadKey() = runBlocking {
+        val t = FakeTransport(mutableListOf<Any>())
+        val r = GeminiApi.generateRotating(t, listOf("", "", "", ""), 0, "m", "s", "u", 10, sleep = { })
+        assertFalse(r.ok)
+        assertEquals(ApiErrorKind.BAD_KEY, r.errorKind)
+        assertEquals(0, t.calls)
+    }
+
+    @Test fun modelNotFoundFallsBackToKnownModel() = runBlocking {
+        val t = FakeTransport(mutableListOf<Any>(HttpResponse(404, notFound), HttpResponse(200, okBody)))
+        var note = ""
+        val r = GeminiApi.generateRotating(
+            t, listOf("k0"), 0, "gemini-9-ultra", "s", "u", 10, sleep = { }, onNote = { note = it }
+        )
+        assertTrue(r.ok)
+        assertEquals(GeminiApi.FALLBACK_MODEL, r.model)
+        assertTrue(note.contains("مش موجود"))
+    }
+
+    @Test fun networkFailureStopsRotation() = runBlocking {
+        val t = FakeTransport(mutableListOf<Any>(IOException("no route")))
+        val r = GeminiApi.generateRotating(t, listOf("k0", "k1", "k2"), 0, "m", "s", "u", 10, sleep = { })
+        assertFalse(r.ok)
+        assertEquals(ApiErrorKind.NETWORK, r.errorKind)
+        assertEquals(1, t.calls)
+    }
+}

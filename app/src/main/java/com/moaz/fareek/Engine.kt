@@ -172,8 +172,8 @@ object Engine {
     private fun checkBrainReady(ctx: Context, st: RunState) {
         val anyApi = listOf(st.planner, st.coder, st.reviewer).any { it.mode == MODE_API }
         if (anyApi) {
-            check(ApiKeyStore.key(ctx).isNotBlank()) {
-                "مفيش مفتاح Gemini. حطه في تاب API الأول (مجاني من AI Studio)."
+            check(ApiKeys.all(ctx).any { it.isNotBlank() }) {
+                "مفيش أي مفتاح Gemini متسجل. حط مفتاح في تاب API الأول (مجاني من AI Studio)."
             }
         }
         val anyBrain = listOf(st.planner, st.coder, st.reviewer).any { it.mode == MODE_BRAIN }
@@ -197,15 +197,26 @@ object Engine {
             return out
         }
         if (cfg.mode == MODE_API) {
-            val key = ApiKeyStore.key(ctx)
+            val keys = ApiKeys.all(ctx)
+            val start = ApiKeys.slotFor(ctx, role)
             val model = ApiKeyStore.model(ctx)
             val maxTokens = if (role == "المبرمج") 4096 else 1024
-            val system = roleSystem(role)
-            val r = GeminiApi.generate(transport, key, model, system, prompt, maxTokens)
+            val r = GeminiApi.generateRotating(
+                transport = transport,
+                keys = keys,
+                startIndex = start,
+                model = model,
+                system = roleSystem(role),
+                user = prompt,
+                maxTokens = maxTokens,
+                onNote = { log(it) }
+            )
             if (!r.ok) throw AdapterException("$role (API) وقف: ${r.errorMessage}")
             log(
-                "$role (API • $model): ${r.latencyMs} مللي • برومبت ${r.promptTokens} • رد ${r.outputTokens} توكن" +
-                    (if (r.attempts > 1) " • محاولات ${r.attempts}" else "")
+                "$role (API • ${r.model.ifBlank { model }} • مفتاح #${r.keyIndex + 1}): ${r.latencyMs} مللي • " +
+                    "برومبت ${r.promptTokens} • رد ${r.outputTokens} توكن" +
+                    (if (r.attempts > 1) " • محاولات ${r.attempts}" else "") +
+                    (if (r.note.isNotBlank()) " • ${r.note}" else "")
             )
             return r.text
         }

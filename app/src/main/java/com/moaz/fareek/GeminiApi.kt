@@ -12,6 +12,9 @@ import java.net.URL
 /** نتيجة نداء واحد للموديل. */
 data class ApiResult(
     val ok: Boolean = false,
+    val keyIndex: Int = -1,
+    val model: String = "",
+    val note: String = "",
     val text: String = "",
     val promptTokens: Int = 0,
     val outputTokens: Int = 0,
@@ -61,6 +64,7 @@ object GeminiApi {
 
     const val BASE = "https://generativelanguage.googleapis.com/v1beta/models/"
     const val DEFAULT_MODEL = "gemini-2.5-flash"
+    const val FALLBACK_MODEL = "gemini-2.5-flash-lite"
     const val MAX_RETRIES = 2
 
     fun buildRequest(system: String, user: String, maxTokens: Int, temperature: Double = 0.2): String {
@@ -154,6 +158,72 @@ object GeminiApi {
             else -> "خطأ غير متوقع (HTTP $code)"
         }
         return ApiResult(errorKind = kind, errorMessage = human)
+    }
+
+    /**
+     * بيلف على المفاتيح: لو مفتاح رجّع حصة/مرفوض/خطأ سيرفر، يروح للي بعده.
+     * ولو الموديل مش موجود، بيجرّب موديل احتياطي معروف.
+     */
+    suspend fun generateRotating(
+        transport: HttpTransport,
+        keys: List<String>,
+        startIndex: Int,
+        model: String,
+        system: String,
+        user: String,
+        maxTokens: Int,
+        timeoutMs: Int = 90_000,
+        sleep: suspend (Long) -> Unit = { delay(it) },
+        onNote: (String) -> Unit = {}
+    ): ApiResult {
+        val usable = keys.indices.filter { keys[it].isNotBlank() }
+        if (usable.isEmpty()) {
+            return ApiResult(errorKind = ApiErrorKind.BAD_KEY, errorMessage = "مفيش أي مفتاح متسجل. حط مفتاح في تاب API.")
+        }
+        val order = (0 until keys.size).map { (startIndex + it) % keys.size }.filter { usable.contains(it) }
+        val failures = ArrayList<String>()
+        var last = ApiResult()
+
+        for (idx in order) {
+            var r = generate(transport, keys[idx], model, system, user, maxTokens, timeoutMs, sleep)
+            r = r.copy(keyIndex = idx, model = model)
+            if (!r.ok && r.errorKind == ApiErrorKind.NOT_FOUND && model != FALLBACK_MODEL) {
+                onNote("الموديل $model مش موجود، بجرّب $FALLBACK_MODEL")
+                val alt = generate(transport, keys[idx], FALLBACK_MODEL, system, user, maxTokens, timeoutMs, sleep)
+                if (alt.ok) {
+                    return alt.copy(keyIndex = idx, model = FALLBACK_MODEL, note = "الموديل $model مش موجود، اشتغلت بـ$FALLBACK_MODEL")
+                }
+                r = alt.copy(keyIndex = idx, model = FALLBACK_MODEL)
+            }
+            if (r.ok) return r
+            failures.add("#${idx + 1} ${shortReason(r.errorKind)}")
+            last = r
+            if (r.errorKind == ApiErrorKind.NETWORK || r.errorKind == ApiErrorKind.TIMEOUT) {
+                // لو النت قاطع، مش هيفرق نلف على مفاتيح تانية
+                break
+            }
+        }
+
+        val summary = failures.joinToString("، ")
+        return last.copy(
+            ok = false,
+            errorMessage = when (last.errorKind) {
+                ApiErrorKind.NETWORK, ApiErrorKind.TIMEOUT -> last.errorMessage
+                else -> "كل المفاتيح فشلت: $summary. ${last.errorMessage}"
+            }
+        )
+    }
+
+    private fun shortReason(kind: ApiErrorKind): String = when (kind) {
+        ApiErrorKind.BAD_KEY -> "المفتاح مرفوض"
+        ApiErrorKind.QUOTA -> "الحصة خلصت"
+        ApiErrorKind.NOT_FOUND -> "الموديل مش موجود"
+        ApiErrorKind.NETWORK -> "مفيش نت"
+        ApiErrorKind.TIMEOUT -> "مردّش في الوقت"
+        ApiErrorKind.BAD_REQUEST -> "الطلب غلط"
+        ApiErrorKind.SERVER -> "خطأ سيرفر"
+        ApiErrorKind.EMPTY -> "رد فاضي"
+        ApiErrorKind.NONE -> "خطأ"
     }
 
     /** نداء واحد، مع إعادة محاولة على 429/5xx بانتظار متزايد. */
