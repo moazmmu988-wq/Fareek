@@ -2,7 +2,7 @@ name: Build Fareek APK
 
 on:
   push:
-    branches: [ main ]
+    branches: [ main, screenshots ]
   workflow_dispatch:
 
 permissions:
