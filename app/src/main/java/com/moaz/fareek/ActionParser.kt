@@ -5,18 +5,22 @@ import org.json.JSONObject
 /** تنضيف رد الموديل: Qwen3 بيطلّع بلوك تفكير قبل الجواب. */
 object BrainText {
 
+    // مكتوبة بـunicode escapes عشان مفيش أداة تبلع الأقواس
+    const val OPEN_TAG = "\u003cthink\u003e"
+    const val CLOSE_TAG = "\u003c/think\u003e"
+
     fun stripThinking(raw: String): String {
         var t = raw
         var guard = 0
         while (guard++ < 8) {
-            val start = t.indexOf(" thinking")
+            val start = t.indexOf(OPEN_TAG)
             if (start < 0) break
-            val end = t.indexOf(" response", start)
+            val end = t.indexOf(CLOSE_TAG, start)
             if (end < 0) {
                 t = t.substring(0, start)
                 break
             }
-            t = t.removeRange(start, end + " response".length)
+            t = t.removeRange(start, end + CLOSE_TAG.length)
         }
         return t.trim()
     }
