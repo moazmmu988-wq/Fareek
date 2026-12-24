@@ -113,7 +113,6 @@ fun SettingsScreen(onDiagnostics: () -> Unit, onChanged: () -> Unit) {
         Section(stringResource(R.string.settings_platform)) {
             ChipRow(platforms, UiPrefs.platform(ctx)) { id ->
                 UiPrefs.setPlatform(ctx, id)
-                UiPrefs.setPlatform(ctx, id)
                 Sel.setPlatform(ctx, id)
                 Engine.setPlatform(id)
                 onChanged()

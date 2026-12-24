@@ -131,6 +131,14 @@ fun FareekApp(onUiChanged: () -> Unit) {
                 color = pal.textPrimary
             )
             Spacer(Modifier.weight(1f))
+            if (tab == 3 && sub == 0) {
+                Text(
+                    "API",
+                    color = pal.accent,
+                    fontSize = 12.sp,
+                    modifier = Modifier.clickable { sub = 1 }
+                )
+            }
             if (sub != 0) {
                 Text(
                     if (sub == 1) "API" else stringResource(R.string.settings_diagnostics),
