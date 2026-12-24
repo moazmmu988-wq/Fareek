@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
@@ -70,6 +72,19 @@ class ScreenshotTest {
     @Test
     fun bottomBar() = shot("bottom_bar", LayoutDirection.Rtl) {
         GlassBottomBar(selected = 0, onSelect = {}, hazeState = dev.chrisbanes.haze.HazeState())
+    }
+
+    /** شخصية واحدة كفريم ثابت قبل ما نعمل الطقم كله. */
+    @Test
+    fun characterPlanner() = shot("character_planner", LayoutDirection.Ltr) {
+        Box(Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.Center) {
+            AgentFigure(
+                role = AgentRole.PLANNER,
+                pose = AgentPose.THINKING,
+                phase = 0.2f,
+                modifier = Modifier.size(320.dp)
+            )
+        }
     }
 
     /** الشكل الكامل: الغسيل المتدرّج تحت الكروت الزجاجية والشريط، مش شاشة معزولة. */
