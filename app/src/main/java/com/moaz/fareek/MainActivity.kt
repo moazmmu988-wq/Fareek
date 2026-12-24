@@ -403,6 +403,48 @@ private fun AppsScreen() {
 
 
 @Composable
+private fun ModelRow(
+    spec: ModelSpec,
+    selected: Boolean,
+    downloaded: Boolean,
+    downloading: Boolean,
+    progress: Int,
+    gotBytes: Long,
+    onSelect: () -> Unit,
+    onDownload: () -> Unit,
+    onDelete: () -> Unit
+) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = if (selected) Color(0xFF12281C) else Panel),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(Modifier.padding(10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                RadioButton(selected = selected, onClick = onSelect)
+                Column(Modifier.weight(1f)) {
+                    Text(spec.label, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Text(
+                        "${spec.fileName} • ${OutputFiles.human(spec.bytes)}" + if (downloaded) " • متحمّل ✓" else "",
+                        color = if (downloaded) Accent else Dim, fontSize = 10.sp, fontFamily = FontFamily.Monospace
+                    )
+                }
+            }
+            if (downloading) {
+                Spacer(Modifier.height(6.dp))
+                LinearProgressIndicator(progress = { progress / 100f }, modifier = Modifier.fillMaxWidth())
+                Text("$progress% • ${OutputFiles.human(gotBytes)}", color = Dim, fontSize = 10.sp)
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Button(onClick = onDownload, enabled = !downloading) {
+                    Text(if (downloaded) "نزّل تاني" else "نزّل", fontSize = 12.sp)
+                }
+                if (downloaded) OutlinedButton(onClick = onDelete) { Text("امسح", fontSize = 12.sp) }
+            }
+        }
+    }
+}
+
+@Composable
 private fun BrainScreen() {
     val ctx = LocalContext.current
     val st by LocalBrain.state.collectAsState()
@@ -417,72 +459,91 @@ private fun BrainScreen() {
             Column(Modifier.padding(10.dp)) {
                 Text("الدماغ المحلي", color = Accent, fontWeight = FontWeight.Bold)
                 Text(
-                    "موديل Qwen2.5 1.5B بـ4-bit جوه التطبيق. شغله إنه يختار خطوة الشاشة الجاية، " +
-                        "مش يكتب كود. لو مش محمّل أو مش شغال، فريق بيكمّل بطريقته العادية.",
+                    "موديل Qwen3 بـ4-bit جوه التطبيق على llama.cpp (CPU، من غير NPU). " +
+                        "شغله إنه يختار خطوة الشاشة الجاية بس، مش يكتب كود. " +
+                        "لو مش محمّل أو مش شغال، فريق بيكمّل بطريقته العادية.",
                     color = Dim, fontSize = 11.sp
                 )
-                Spacer(Modifier.height(8.dp))
-                Text("المكتبة الأصلية: ${if (st.libOk) "موجودة ✓" else "مش موجودة ✗"}", color = if (st.libOk) Accent else Red, fontSize = 12.sp)
-                Text(
-                    "الموديل: " + if (st.downloaded) "محمّل (${OutputFiles.human(st.totalBytes)})" else "مش محمّل",
-                    color = if (st.downloaded) Accent else Warn, fontSize = 12.sp
-                )
-                Text("الحالة: ${if (st.loaded) "شغال" else if (st.loading) "بيتحمّل…" else "واقف"} ${st.note}", color = Dim, fontSize = 11.sp)
-                if (st.downloading) {
-                    Spacer(Modifier.height(6.dp))
-                    LinearProgressIndicator(progress = { st.progress / 100f }, modifier = Modifier.fillMaxWidth())
-                    Text("${st.progress}% • ${OutputFiles.human(st.gotBytes)} من ${OutputFiles.human(st.totalBytes)}", color = Dim, fontSize = 10.sp)
-                }
-                Spacer(Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Button(onClick = { LocalBrain.download(ctx) }, enabled = !st.downloading) {
-                        Text(if (st.downloaded) "نزّل تاني" else "نزّل الموديل (1.04 جيجا)", fontSize = 12.sp)
-                    }
-                    if (st.downloaded) OutlinedButton(onClick = { LocalBrain.deleteModel(ctx) }) { Text("امسح", fontSize = 12.sp) }
-                }
                 Spacer(Modifier.height(6.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Button(
-                        onClick = { LocalBrain.load(ctx) },
-                        enabled = st.downloaded && st.libOk && !st.loaded && !st.loading
-                    ) { Text(if (st.loaded) "الموديل شغال" else "حمّل الموديل", fontSize = 12.sp) }
-                    if (st.loaded) OutlinedButton(onClick = { LocalBrain.unload() }) { Text("اقفله", fontSize = 12.sp) }
-                }
-                Spacer(Modifier.height(8.dp))
+                Text(
+                    "المكتبة الأصلية: ${if (st.libOk) "موجودة ✓" else "مش موجودة ✗"}",
+                    color = if (st.libOk) Accent else Red, fontSize = 12.sp
+                )
+                Text(
+                    "الحالة: " + when {
+                        st.loading -> "بيتحمّل…"
+                        st.loaded -> "شغال ✓"
+                        else -> "واقف"
+                    },
+                    color = if (st.loaded) Accent else Dim, fontSize = 12.sp
+                )
+                Text(LocalBrain.speedLine(), color = Dim, fontSize = 11.sp)
+                if (st.note.isNotBlank()) Text(st.note, color = Warn, fontSize = 11.sp)
+                Spacer(Modifier.height(6.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Switch(checked = st.enabled, onCheckedChange = { LocalBrain.setEnabled(ctx, it) })
                     Spacer(Modifier.width(6.dp))
                     Text("استخدم الدماغ المحلي في اختيار الخطوات", color = Body, fontSize = 12.sp)
                 }
-                Spacer(Modifier.height(6.dp))
-                Button(
-                    onClick = {
-                        busy = true
-                        scope.launch {
-                            val tree = withContext(Dispatchers.Default) { Nodes.brainTree() }
-                            val out = LocalBrain.rawDecide(
-                                "اختار خطوة واحدة عشان أكتب رسالة في خانة الكتابة وأضغط إرسال", tree.text, emptyList()
-                            )
-                            test = if (out.isBlank()) "مفيش رد. الموديل محمّل؟" else out
-                            busy = false
-                        }
-                    },
-                    enabled = st.loaded && !busy
-                ) { Text(if (busy) "…" else "جرّب الدماغ على الشاشة الحالية", fontSize = 12.sp) }
             }
         }
+
+        Spacer(Modifier.height(8.dp))
+        Text("اختار موديل", color = Dim, fontSize = 11.sp)
+        Spacer(Modifier.height(4.dp))
+        LocalBrain.MODELS.forEach { spec ->
+            ModelRow(
+                spec = spec,
+                selected = st.selectedId == spec.id,
+                downloaded = st.downloadedIds.contains(spec.id),
+                downloading = st.downloadingId == spec.id,
+                progress = if (st.downloadingId == spec.id) st.progress else 0,
+                gotBytes = if (st.downloadingId == spec.id) st.gotBytes else 0,
+                onSelect = { LocalBrain.selectModel(ctx, spec) },
+                onDownload = { LocalBrain.download(ctx, spec) },
+                onDelete = { LocalBrain.deleteModel(ctx, spec) }
+            )
+            Spacer(Modifier.height(6.dp))
+        }
+
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Button(
+                onClick = { LocalBrain.load(ctx) },
+                enabled = st.libOk && st.downloadedIds.contains(st.selectedId) && !st.loaded && !st.loading
+            ) { Text(if (st.loaded) "الموديل شغال" else "حمّل الموديل في الرام", fontSize = 12.sp) }
+            if (st.loaded) OutlinedButton(onClick = { LocalBrain.unload() }) { Text("اقفله", fontSize = 12.sp) }
+        }
+
+        Spacer(Modifier.height(8.dp))
+        Button(
+            onClick = {
+                busy = true
+                scope.launch {
+                    val tree = withContext(Dispatchers.Default) { Nodes.brainTree() }
+                    val out = LocalBrain.rawDecide(
+                        "اختار خطوة واحدة عشان أكتب رسالة في خانة الكتابة وأضغط إرسال", tree.text, emptyList()
+                    )
+                    test = if (out.isBlank()) "مفيش رد. الموديل محمّل؟" else out
+                    busy = false
+                }
+            },
+            enabled = st.loaded && !busy
+        ) { Text(if (busy) "…" else "جرّب الدماغ على الشاشة الحالية", fontSize = 12.sp) }
+
         Spacer(Modifier.height(10.dp))
         Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF2A1D12))) {
             Column(Modifier.padding(10.dp)) {
                 Text("التكلفة", color = Warn, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                 Text(
-                    "الملف 1.04 جيجا على التخزين. وقت الشغل بياخد حوالي 1.2–1.5 جيجا رام " +
-                        "(موديل + سياق 2048 توكن). على 6 جيجا ومع جيمناي مفتوح، الموبايل ممكن يقتل التطبيق. " +
-                        "لو حصل ده، اقفل الدماغ المحلي واشتغل بالطريقة العادية.",
+                    "1.7B: 1.03 جيجا تخزين + حوالي 1.4–1.8 جيجا رام وقت الشغل.\n" +
+                        "0.6B: 0.37 جيجا تخزين + حوالي 0.8–1.0 جيجا رام.\n" +
+                        "على 6 جيجا رام ومع جيمناي مفتوح، 1.7B ممكن يخلي النظام يقتل التطبيق. " +
+                        "لو حصل كده، استخدم 0.6B أو اقفل الدماغ المحلي.",
                     color = Dim, fontSize = 11.sp
                 )
             }
         }
+
         if (test.isNotBlank()) {
             Spacer(Modifier.height(10.dp))
             Text("رد الموديل الخام", color = Accent, fontWeight = FontWeight.Bold, fontSize = 12.sp)

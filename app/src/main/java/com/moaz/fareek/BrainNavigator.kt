@@ -36,6 +36,8 @@ object BrainNavigator {
             }
             val nodeIdx = if (json.has("node")) json.optInt("node", -1) else -1
 
+            val sp = LocalBrain.state.value
+            val speed = if (sp.lastMillis > 0) String.format(java.util.Locale.US, " • %d مللي، %.1f توكن/ث", sp.lastMillis, sp.tokPerSec) else ""
             val key = "$action:$nodeIdx"
             if (key == lastKey) repeats++ else {
                 repeats = 0
@@ -48,7 +50,7 @@ object BrainNavigator {
                     val node = tree.nodes.getOrNull(nodeIdx)
                         ?: throw AdapterException("الدماغ طلب TAP على عنصر مش موجود (#$nodeIdx).")
                     val ok = Nodes.click(node)
-                    log("دماغ [$step]: TAP #$nodeIdx ${if (ok) "✓" else "✗"}")
+                    log("دماغ [$step]: TAP #$nodeIdx ${if (ok) "✓" else "✗"}$speed")
                 }
                 "SET_TEXT" -> {
                     val node = tree.nodes.getOrNull(nodeIdx)
@@ -56,15 +58,15 @@ object BrainNavigator {
                     val text = json.optString("text", "")
                     val value = if (text == "@PROMPT") promptText else text
                     val ok = Nodes.setText(node, value)
-                    log("دماغ [$step]: SET_TEXT #$nodeIdx (${value.length} حرف) ${if (ok) "✓" else "✗"}")
+                    log("دماغ [$step]: SET_TEXT #$nodeIdx (${value.length} حرف) ${if (ok) "✓" else "✗"}$speed")
                     delay(400)
                 }
                 "WAIT" -> {
-                    log("دماغ [$step]: WAIT")
+                    log("دماغ [$step]: WAIT$speed")
                     delay(1200)
                 }
                 "DONE" -> {
-                    log("دماغ [$step]: DONE — خلّص")
+                    log("دماغ [$step]: DONE — خلّص$speed")
                     return
                 }
                 "FAIL" -> {

@@ -15,34 +15,57 @@ import java.io.File
 import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.Locale
+
+data class ModelSpec(val id: String, val label: String, val fileName: String, val url: String, val bytes: Long)
 
 data class BrainState(
     val enabled: Boolean = false,
     val libOk: Boolean = false,
-    val downloaded: Boolean = false,
-    val downloading: Boolean = false,
+    val selectedId: String = "1.7b",
+    val downloadedIds: Set<String> = emptySet(),
+    val downloadingId: String = "",
     val progress: Int = 0,
     val gotBytes: Long = 0,
     val totalBytes: Long = 0,
     val loaded: Boolean = false,
     val loading: Boolean = false,
+    val lastMillis: Long = 0,
+    val lastTokens: Int = 0,
     val note: String = ""
-)
+) {
+    val tokPerSec: Double
+        get() = if (lastMillis > 0) lastTokens * 1000.0 / lastMillis else 0.0
+}
 
 /**
- * الدماغ المحلي: Qwen2.5-1.5B-Instruct Q4_K_M عبر llama.cpp.
- * بيشتغل بس لو الملف اتحمّل والخدمة شغالة. لو أي حاجة ناقصة، التطبيق بيكمّل بالطريقة العادية.
+ * الدماغ المحلي: Qwen3 بـGGUF عبر llama.cpp (CPU).
+ * بيختار خطوة الشاشة بس. لو أي حاجة ناقصة، التطبيق بيكمّل بطرقه العادية.
  */
 object LocalBrain {
 
-    const val FILE_NAME = "qwen2.5-1.5b-instruct-q4_k_m.gguf"
-    const val MODEL_URL =
-        "https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/main/qwen2.5-1.5b-instruct-q4_k_m.gguf"
-    const val TOTAL_BYTES = 1_117_320_736L
+    val MODELS = listOf(
+        ModelSpec(
+            id = "1.7b",
+            label = "Qwen3 1.7B (أقوى)",
+            fileName = "Qwen3-1.7B-Q4_K_M.gguf",
+            url = "https://huggingface.co/unsloth/Qwen3-1.7B-GGUF/resolve/main/Qwen3-1.7B-Q4_K_M.gguf",
+            bytes = 1_107_409_472L
+        ),
+        ModelSpec(
+            id = "0.6b",
+            label = "Qwen3 0.6B (أخف وأسرع)",
+            fileName = "Qwen3-0.6B-Q4_K_M.gguf",
+            url = "https://huggingface.co/unsloth/Qwen3-0.6B-GGUF/resolve/main/Qwen3-0.6B-Q4_K_M.gguf",
+            bytes = 396_705_472L
+        )
+    )
 
     external fun nativeLoad(path: String): Boolean
     external fun nativeReady(): Boolean
     external fun nativeGenerate(prompt: String, maxTokens: Int, threads: Int, nCtx: Int): String
+    external fun nativeLastTokens(): Int
+    external fun nativeLastMillis(): Long
     external fun nativeFree()
 
     private val libOk: Boolean = try {
@@ -60,15 +83,22 @@ object LocalBrain {
 
     private fun prefs(ctx: Context) = ctx.getSharedPreferences("fareek_prefs", Context.MODE_PRIVATE)
 
-    fun modelFile(ctx: Context): File {
+    fun modelDir(ctx: Context): File {
         val d = File(ctx.filesDir, "models")
         if (!d.exists()) d.mkdirs()
-        return File(d, FILE_NAME)
+        return d
     }
 
-    fun isDownloaded(ctx: Context): Boolean {
-        val f = modelFile(ctx)
-        return f.exists() && f.length() >= TOTAL_BYTES - 8L * 1024 * 1024
+    fun selected(ctx: Context): ModelSpec {
+        val id = prefs(ctx).getString("brain_model", "1.7b") ?: "1.7b"
+        return MODELS.firstOrNull { it.id == id } ?: MODELS[0]
+    }
+
+    fun fileFor(ctx: Context, spec: ModelSpec): File = File(modelDir(ctx), spec.fileName)
+
+    fun isDownloaded(ctx: Context, spec: ModelSpec = selected(ctx)): Boolean {
+        val f = fileFor(ctx, spec)
+        return f.exists() && f.length() >= spec.bytes - 8L * 1024 * 1024
     }
 
     fun isEnabled(ctx: Context): Boolean = prefs(ctx).getBoolean("local_brain", false)
@@ -76,12 +106,15 @@ object LocalBrain {
     fun isReady(ctx: Context): Boolean = libOk && isDownloaded(ctx) && nativeReady()
 
     fun refresh(ctx: Context) {
+        val downloaded = MODELS.filter { isDownloaded(ctx, it) }.map { it.id }.toSet()
+        val sel = selected(ctx)
         _state.value = _state.value.copy(
             enabled = isEnabled(ctx),
             libOk = libOk,
-            downloaded = isDownloaded(ctx),
+            selectedId = sel.id,
+            downloadedIds = downloaded,
             loaded = libOk && nativeReady(),
-            totalBytes = if (isDownloaded(ctx)) modelFile(ctx).length() else 0L
+            totalBytes = if (isDownloaded(ctx, sel)) fileFor(ctx, sel).length() else 0L
         )
     }
 
@@ -90,14 +123,24 @@ object LocalBrain {
         _state.value = _state.value.copy(enabled = on)
     }
 
-    fun download(ctx: Context) {
-        if (_state.value.downloading) return
+    fun selectModel(ctx: Context, spec: ModelSpec) {
+        unload()
+        prefs(ctx).edit().putString("brain_model", spec.id).apply()
+        _state.value = _state.value.copy(selectedId = spec.id, loaded = false, note = "الموديل المختار: ${spec.label}")
+        refresh(ctx)
+    }
+
+    fun download(ctx: Context, spec: ModelSpec = selected(ctx)) {
+        if (_state.value.downloadingId.isNotBlank()) return
         scope.launch {
-            val target = modelFile(ctx)
-            val part = File(target.parentFile, "$FILE_NAME.part")
-            _state.value = _state.value.copy(downloading = true, progress = 0, gotBytes = 0, note = "بنزّل…")
+            val target = fileFor(ctx, spec)
+            val part = File(target.parentFile, "${spec.fileName}.part")
+            _state.value = _state.value.copy(
+                downloadingId = spec.id, progress = 0, gotBytes = 0,
+                totalBytes = spec.bytes, note = "بنزّل ${spec.label}…"
+            )
             try {
-                val conn = (URL(MODEL_URL).openConnection() as HttpURLConnection).apply {
+                val conn = (URL(spec.url).openConnection() as HttpURLConnection).apply {
                     connectTimeout = 20000
                     readTimeout = 30000
                     instanceFollowRedirects = true
@@ -106,10 +149,10 @@ object LocalBrain {
                 conn.connect()
                 val code = conn.responseCode
                 if (code !in 200..299) {
-                    _state.value = _state.value.copy(downloading = false, note = "السيرفر رجّع $code")
+                    _state.value = _state.value.copy(downloadingId = "", note = "السيرفر رجّع $code")
                     return@launch
                 }
-                val total = conn.contentLengthLong.takeIf { it > 0 } ?: TOTAL_BYTES
+                val total = conn.contentLengthLong.takeIf { it > 0 } ?: spec.bytes
                 var got = 0L
                 var lastTick = 0L
                 conn.inputStream.use { input ->
@@ -130,33 +173,36 @@ object LocalBrain {
                 }
                 if (got < total - 8L * 1024 * 1024) {
                     part.delete()
-                    _state.value = _state.value.copy(downloading = false, note = "الملف ناقص ($got من $total)")
+                    _state.value = _state.value.copy(downloadingId = "", note = "الملف ناقص ($got من $total)")
                     return@launch
                 }
-                // تأكيد بسيط: أول 4 بايت لازم يكونوا GGUF
                 val head = ByteArray(4)
                 part.inputStream().use { it.read(head) }
                 if (String(head) != "GGUF") {
                     part.delete()
-                    _state.value = _state.value.copy(downloading = false, note = "الملف مش GGUF صالح")
+                    _state.value = _state.value.copy(downloadingId = "", note = "الملف مش GGUF صالح")
                     return@launch
                 }
                 if (target.exists()) target.delete()
                 part.renameTo(target)
                 _state.value = _state.value.copy(
-                    downloading = false, progress = 100, gotBytes = got, downloaded = true,
-                    note = "اتحمّل (${got / (1024 * 1024)} ميجا)"
+                    downloadingId = "", progress = 100, gotBytes = got,
+                    downloadedIds = _state.value.downloadedIds + spec.id,
+                    note = "اتحمّل ${spec.label} (${OutputFiles.human(got)})"
                 )
             } catch (e: Exception) {
-                _state.value = _state.value.copy(downloading = false, note = "التحميل وقف: ${e.message}")
+                _state.value = _state.value.copy(downloadingId = "", note = "التحميل وقف: ${e.message}")
             }
         }
     }
 
-    fun deleteModel(ctx: Context) {
+    fun deleteModel(ctx: Context, spec: ModelSpec = selected(ctx)) {
         unload()
-        modelFile(ctx).delete()
-        _state.value = _state.value.copy(downloaded = false, progress = 0, gotBytes = 0, totalBytes = 0, note = "اتمسح")
+        fileFor(ctx, spec).delete()
+        _state.value = _state.value.copy(
+            downloadedIds = _state.value.downloadedIds - spec.id,
+            progress = 0, gotBytes = 0, note = "اتمسح ${spec.label}"
+        )
     }
 
     fun load(ctx: Context) {
@@ -164,8 +210,9 @@ object LocalBrain {
             _state.value = _state.value.copy(note = "المكتبة الأصلية مش موجودة في النسخة دي")
             return
         }
-        if (!isDownloaded(ctx)) {
-            _state.value = _state.value.copy(note = "نزّل الموديل الأول")
+        val spec = selected(ctx)
+        if (!isDownloaded(ctx, spec)) {
+            _state.value = _state.value.copy(note = "نزّل ${spec.label} الأول")
             return
         }
         if (nativeReady()) {
@@ -173,8 +220,8 @@ object LocalBrain {
             return
         }
         scope.launch {
-            _state.value = _state.value.copy(loading = true, note = "بحمّل الموديل…")
-            val ok = withContext(Dispatchers.Default) { nativeLoad(modelFile(ctx).absolutePath) }
+            _state.value = _state.value.copy(loading = true, note = "بحمّل ${spec.label}…")
+            val ok = withContext(Dispatchers.Default) { nativeLoad(fileFor(ctx, spec).absolutePath) }
             _state.value = _state.value.copy(
                 loading = false, loaded = ok,
                 note = if (ok) "الموديل شغال" else "الموديل مش راضي يتحمّل (الرام؟)"
@@ -191,16 +238,17 @@ object LocalBrain {
         _state.value = _state.value.copy(loaded = false)
     }
 
-    /** بيسأل الموديل قرار واحد ويرجّع النص الخام. */
+    /** بيسأل الموديل قرار واحد ويرجّع النص الخام، ويسجّل الوقت والتوكنز. */
     suspend fun rawDecide(goal: String, tree: String, history: List<String>, maxTokens: Int = 96): String {
         if (!libOk || !nativeReady()) return ""
         val sys = "انت طبقة قرار جوه تطبيق أندرويد. بتشوف شجرة الشاشة وبتختار خطوة واحدة بس. " +
-            "ممنوع أي كلام غير JSON. ممنوع شرح."
+            "ممنوع أي كلام غير JSON. ممنوع شرح. ممنوع markdown."
         val user = buildString {
             append("الهدف: ").append(goal).append("\n\n")
-            append("الشجرة (كل سطر: رقم: وصف):\n").append(tree.take(2600)).append("\n\n")
-            append("الخطوات اللي عملتها: ").append(if (history.isEmpty()) "مفيش" else history.takeLast(6).joinToString(" | ")).append("\n\n")
-            append("اختار خطوة واحدة. الأشكال المسموحة:\n")
+            append("الشجرة (كل سطر: رقم: وصف):\n").append(tree.take(2200)).append("\n\n")
+            append("الخطوات اللي عملتها: ")
+            append(if (history.isEmpty()) "مفيش" else history.takeLast(6).joinToString(" | "))
+            append("\n\nاختار خطوة واحدة. الأشكال المسموحة:\n")
             append("{\"action\":\"TAP\",\"node\":رقم}\n")
             append("{\"action\":\"SET_TEXT\",\"node\":رقم,\"text\":\"@PROMPT\"}\n")
             append("{\"action\":\"WAIT\"}\n")
@@ -210,8 +258,13 @@ object LocalBrain {
         }
         val prompt = "<|im_start|>system\n$sys<|im_end|>\n<|im_start|>user\n$user<|im_end|>\n<|im_start|>assistant\n"
         return try {
-            withTimeout(90_000) {
+            withTimeout(120_000) {
                 withContext(Dispatchers.Default) { nativeGenerate(prompt, maxTokens, 4, 2048) }
+            }.also {
+                val ms = try { nativeLastMillis() } catch (e: Exception) { 0L }
+                val toks = try { nativeLastTokens() } catch (e: Exception) { 0 }
+                _state.value = _state.value.copy(lastMillis = ms, lastTokens = toks)
+                Log.i("FareekBrain", "decision ${ms}ms for $toks tokens")
             }
         } catch (e: Exception) {
             ""
@@ -228,5 +281,11 @@ object LocalBrain {
         } catch (e: Exception) {
             null
         }
+    }
+
+    fun speedLine(): String {
+        val s = _state.value
+        return if (s.lastMillis <= 0) "لسه مفيش قياس"
+        else String.format(Locale.US, "آخر قرار: %d مللي، %d توكن، %.1f توكن/ث", s.lastMillis, s.lastTokens, s.tokPerSec)
     }
 }
