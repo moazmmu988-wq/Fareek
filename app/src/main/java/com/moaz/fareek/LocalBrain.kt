@@ -67,7 +67,7 @@ data class BrainState(
 object LocalBrain {
 
     const val N_CTX = 2048
-    const val TREE_CHARS = 1200
+    const val TREE_CHARS = 900
 
     val MODELS = listOf(
         ModelSpec(
@@ -282,7 +282,7 @@ object LocalBrain {
 
         val raw = try {
             withTimeout(180_000) {
-                withContext(Dispatchers.Default) { nativeGenerate(prompt, maxTokens, 4, N_CTX) }
+                withContext(Dispatchers.Default) { nativeGenerate(prompt, maxTokens, threads(), N_CTX) }
             }
         } catch (e: Exception) {
             val g = GenResult(error = "التوليد اتأخر أو وقع: ${e.message}", stage = "timeout")
@@ -296,6 +296,13 @@ object LocalBrain {
         )
         Log.i("FareekBrain", "gen ok=${g.ok} stage=${g.stage} prompt=${g.promptTokens} gen=${g.genTokens} ms=${g.ms} trunc=${g.truncated} err=${g.error}")
         return g
+    }
+
+    /** عدد أنوية الجهاز، بحد أقصى 8 عشان متسخنش الموبايل على الفاضي. */
+    fun threads(): Int = try {
+        Runtime.getRuntime().availableProcessors().coerceIn(2, 8)
+    } catch (e: Exception) {
+        4
     }
 
     private fun parseGen(raw: String): GenResult {
@@ -318,7 +325,7 @@ object LocalBrain {
     }
 
     /** قرار واحد للدماغ: بيرجّع النص الخام، والتفاصيل بتتحفظ في الحالة. */
-    suspend fun rawDecide(goal: String, tree: String, history: List<String>, maxTokens: Int = 192): String {
+    suspend fun rawDecide(goal: String, tree: String, history: List<String>, maxTokens: Int = 64): String {
         if (!libOk || !nativeReady()) return ""
         val sys = "انت طبقة قرار جوه تطبيق أندرويد. بتشوف شجرة الشاشة وبتختار خطوة واحدة بس. " +
             "ممنوع أي كلام غير JSON. ممنوع شرح. ممنوع markdown. /no_think"

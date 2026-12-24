@@ -13,14 +13,20 @@ class AdapterException(message: String) : Exception(message)
 interface AppAdapter {
     val id: String
     val displayName: String
+    /** الحزمة اللي بنفتحها. */
     val packageName: String
+    /** كل الحزم اللي ينفع تكون في المقدمة وتبقى "التطبيق ده" (زي جوجل اللي بيستضيف جيمناي). */
+    val hosts: List<String>
     val known: Boolean
+    fun isHost(pkg: String): Boolean = hosts.contains(pkg)
     fun isInstalled(ctx: Context): Boolean
     suspend fun sendPrompt(ctx: Context, prompt: String, log: (String) -> Unit)
     suspend fun awaitReply(ctx: Context, log: (String) -> Unit, timeoutMs: Long = 240_000L): String
 }
 
 abstract class BaseAdapter : AppAdapter {
+
+    override val hosts: List<String> get() = listOf(packageName)
 
     protected open val sendHints: List<String> = listOf("إرسال", "ارسال", "Send", "send", "أرسل")
     protected open val newChatHints: List<String> = listOf("محادثة جديدة", "New chat", "جديد", "New")
@@ -121,8 +127,9 @@ abstract class BaseAdapter : AppAdapter {
         var lastSeen = ""
         while (System.currentTimeMillis() - start < timeoutMs) {
             val fg = Foreground.refresh()
-            if (fg == target) {
-                log("${displayName} بقى في المقدمة")
+            if (isHost(fg)) {
+                if (fg == target) log("${displayName} بقى في المقدمة")
+                else log("مطابقة: ${displayName} شغال جوه $fg (مستضيف مقبول)")
                 return
             }
             if (fg != lastSeen) {
@@ -135,6 +142,7 @@ abstract class BaseAdapter : AppAdapter {
         throw AdapterException(
             "${displayName} مفتحش في ${timeoutMs / 1000} ثانية.\n" +
                 "الحزمة المطلوبة: $target (متسطّبة ✓)\n" +
+                "المستضيفين المقبولين: ${hosts.joinToString(", ")}\n" +
                 "اللي قدامي دلوقتي: ${fg.ifBlank { "مش معروف" }}\n" +
                 "لو التطبيق فتح بحزمة تانية، اختاره من قايمة التطبيقات في تاب «التطبيقات»."
         )
@@ -150,10 +158,10 @@ abstract class BaseAdapter : AppAdapter {
         while (System.currentTimeMillis() - start < timeoutMs) {
             delay(1200)
             val fg = Foreground.refresh()
-            if (fg != target) {
+            if (!isHost(fg)) {
                 away++
                 if (away >= 2) {
-                    throw AdapterException("التطبيق اللي في المقدمة بقى $fg بدل $target. وقفت عشان مش هكتب في تطبيق غلط.")
+                    throw AdapterException("التطبيق اللي في المقدمة بقى $fg، وده مش من مستضيفين $target. وقفت عشان مش هكتب في تطبيق غلط.")
                 }
             } else {
                 away = 0
@@ -179,11 +187,12 @@ abstract class BaseAdapter : AppAdapter {
     }
 }
 
-/** تطبيق معروف: كلمات أزراره متظبطة. */
+/** تطبيق معروف: كلمات أزراره متظبطة، وممكن يستضيفه تطبيق تاني. */
 class KnownAdapter(
     override val id: String,
     override val displayName: String,
     override val packageName: String,
+    override val hosts: List<String>,
     override val sendHints: List<String>,
     override val newChatHints: List<String>
 ) : BaseAdapter() {
@@ -199,19 +208,26 @@ class GenericAdapter(override val packageName: String, label: String) : BaseAdap
 
 object Adapters {
 
+    /** تطبيق جوجل بيستضيف جيمناي على سامسونج. */
+    const val GOOGLE_APP = "com.google.android.googlequicksearchbox"
+    const val GEMINI_APP = "com.google.android.apps.bard"
+
     val known: List<KnownAdapter> = listOf(
         KnownAdapter(
-            id = "gemini", displayName = "جيمناي", packageName = "com.google.android.apps.bard",
+            id = "gemini", displayName = "جيمناي", packageName = GEMINI_APP,
+            hosts = listOf(GEMINI_APP, GOOGLE_APP),
             sendHints = listOf("إرسال", "ارسال", "Send", "أرسل"),
             newChatHints = listOf("محادثة جديدة", "New chat", "New")
         ),
         KnownAdapter(
             id = "chatgpt", displayName = "شات جيبتي", packageName = "com.openai.chatgpt",
+            hosts = listOf("com.openai.chatgpt"),
             sendHints = listOf("Send", "إرسال", "ارسال", "Send message", "أرسل"),
             newChatHints = listOf("New chat", "محادثة جديدة", "Chat", "New")
         ),
         KnownAdapter(
             id = "deepseek", displayName = "ديب سيك", packageName = "com.deepseek.chat",
+            hosts = listOf("com.deepseek.chat"),
             sendHints = listOf("Send", "إرسال", "ارسال", "أرسل"),
             newChatHints = listOf("New chat", "محادثة جديدة", "New")
         )
@@ -220,9 +236,22 @@ object Adapters {
     fun knownPackages(): Set<String> = known.map { it.packageName }.toSet()
 
     fun forPackage(pkg: String, label: String): AppAdapter {
-        val hit = known.firstOrNull { it.packageName == pkg }
-        return hit ?: GenericAdapter(pkg, label)
+        val exact = known.firstOrNull { it.packageName == pkg }
+        if (exact != null) return exact
+        val hostOf = known.firstOrNull { it.hosts.contains(pkg) }
+        if (hostOf != null) {
+            // اختار تطبيق مستضيف (زي جوجل) → بنستخدم محوّل جيمناي، وبنفتح اللي هو اختاره
+            return KnownAdapter(
+                id = hostOf.id,
+                displayName = hostOf.displayName,
+                packageName = pkg,
+                hosts = hostOf.hosts,
+                sendHints = hostOf.sendHints,
+                newChatHints = hostOf.newChatHints
+            )
+        }
+        return GenericAdapter(pkg, label)
     }
 
-    fun isKnown(pkg: String): Boolean = known.any { it.packageName == pkg }
+    fun isKnown(pkg: String): Boolean = known.any { it.packageName == pkg || it.hosts.contains(pkg) }
 }
