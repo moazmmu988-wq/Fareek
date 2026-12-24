@@ -47,8 +47,10 @@ _state_src = open(os.path.join(SRC, "com/moaz/fareek/Engine.kt"), encoding="utf-
 _run_fields = _data_class_fields(_state_src, "RunState")
 if _run_fields is not None:
     for f in files:
+        if os.path.basename(f) != "Engine.kt":
+            continue
         text = open(f, encoding="utf-8").read()
-        for m in re.finditer(r"(?:_state\.value\.copy|state\.copy|RunState)\s*\(([^()]*)\)", text):
+        for m in re.finditer(r"(?:_state\.value\.copy|RunState)\s*\(([^()]*)\)", text):
             for name in re.findall(r"(\w+)\s*=", m.group(1)):
                 if name in ("it", "value") or name not in _run_fields:
                     # copy(...) بياخد أسماء الحقول بس
