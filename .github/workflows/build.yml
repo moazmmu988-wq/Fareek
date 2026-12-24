@@ -8,9 +8,14 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
 
@@ -32,7 +37,7 @@ jobs:
         run: |
           cmake -S app/src/main/cpp/host -B /tmp/hostbuild -DCMAKE_BUILD_TYPE=Release
           cmake --build /tmp/hostbuild -j4 --target fareek_host_test
-          curl -sL --retry 3 -o /tmp/small.gguf "https://huggingface.co/unsloth/Qwen3-0.6B-GGUF/resolve/main/Qwen3-0.6B-Q4_K_M.gguf"
+          curl -sL --retry 5 --retry-delay 5 --retry-all-errors -o /tmp/small.gguf "https://huggingface.co/unsloth/Qwen3-0.6B-GGUF/resolve/50968a4468ef4233ed78cd7c3de230dd1d61a56b/Qwen3-0.6B-Q4_K_M.gguf"
           ls -l /tmp/small.gguf
           /tmp/hostbuild/fareek_host_test /tmp/small.gguf
 

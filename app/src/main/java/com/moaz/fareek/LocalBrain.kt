@@ -74,7 +74,7 @@ object LocalBrain {
             id = "1.7b",
             label = "Qwen3 1.7B (أذكى)",
             fileName = "Qwen3-1.7B-Q4_K_M.gguf",
-            url = "https://huggingface.co/unsloth/Qwen3-1.7B-GGUF/resolve/main/Qwen3-1.7B-Q4_K_M.gguf",
+            url = "https://huggingface.co/unsloth/Qwen3-1.7B-GGUF/resolve/d7f544eead698dbd1f15126ef60b45a1e1933222/Qwen3-1.7B-Q4_K_M.gguf",
             bytes = 1_107_409_472L,
             speedNote = "أذكى واحد، وأبطأهم"
         ),
@@ -82,7 +82,7 @@ object LocalBrain {
             id = "1b",
             label = "Llama 3.2 1B (متوازن)",
             fileName = "Llama-3.2-1B-Instruct-Q4_K_M.gguf",
-            url = "https://huggingface.co/unsloth/Llama-3.2-1B-Instruct-GGUF/resolve/main/Llama-3.2-1B-Instruct-Q4_K_M.gguf",
+            url = "https://huggingface.co/unsloth/Llama-3.2-1B-Instruct-GGUF/resolve/b69aef112e9f895e6f98d7ae0949f72ff09aa401/Llama-3.2-1B-Instruct-Q4_K_M.gguf",
             bytes = 807_694_368L,
             speedNote = "أسرع من 1.7B بحوالي الضعف"
         ),
@@ -90,7 +90,7 @@ object LocalBrain {
             id = "0.6b",
             label = "Qwen3 0.6B (أسرع)",
             fileName = "Qwen3-0.6B-Q4_K_M.gguf",
-            url = "https://huggingface.co/unsloth/Qwen3-0.6B-GGUF/resolve/main/Qwen3-0.6B-Q4_K_M.gguf",
+            url = "https://huggingface.co/unsloth/Qwen3-0.6B-GGUF/resolve/50968a4468ef4233ed78cd7c3de230dd1d61a56b/Qwen3-0.6B-Q4_K_M.gguf",
             bytes = 396_705_472L,
             speedNote = "الأسرع والأخف"
         )
