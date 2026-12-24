@@ -68,10 +68,10 @@ private fun DrawScope.drawHuman(role: AgentRole, pose: AgentPose, phase: Float) 
     val kneeR = pt(0.568f, 0.655f)
     val ankleL = pt(0.428f, 0.812f)
     val ankleR = pt(0.572f, 0.812f)
-    drawLine(clothDark, hipL, kneeL, u * 0.082f, StrokeCap.Round)
-    drawLine(clothDark, hipR, kneeR, u * 0.082f, StrokeCap.Round)
-    drawLine(clothDark, kneeL, ankleL, u * 0.070f, StrokeCap.Round)
-    drawLine(clothDark, kneeR, ankleR, u * 0.070f, StrokeCap.Round)
+    drawLine(clothDark, hipL, kneeL, u * 0.075f, StrokeCap.Round)
+    drawLine(clothDark, hipR, kneeR, u * 0.075f, StrokeCap.Round)
+    drawLine(clothDark, kneeL, ankleL, u * 0.062f, StrokeCap.Round)
+    drawLine(clothDark, kneeR, ankleR, u * 0.062f, StrokeCap.Round)
     // جزم
     drawRoundRect(
         color = Ink,
@@ -90,22 +90,22 @@ private fun DrawScope.drawHuman(role: AgentRole, pose: AgentPose, phase: Float) 
     val shoulderY = 0.262f + breath / u
     val waistY = 0.470f
     val torso = Path().apply {
-        moveTo(u * 0.352f, top + u * shoulderY)
+        moveTo(u * 0.368f, top + u * shoulderY)
         cubicTo(
-            u * 0.352f, top + u * (shoulderY - 0.018f),
-            u * 0.648f, top + u * (shoulderY - 0.018f),
-            u * 0.648f, top + u * shoulderY
+            u * 0.368f, top + u * (shoulderY - 0.016f),
+            u * 0.632f, top + u * (shoulderY - 0.016f),
+            u * 0.632f, top + u * shoulderY
         )
         cubicTo(
-            u * 0.632f, top + u * 0.360f,
-            u * 0.612f, top + u * 0.430f,
-            u * 0.600f, top + u * waistY
+            u * 0.620f, top + u * 0.360f,
+            u * 0.606f, top + u * 0.430f,
+            u * 0.596f, top + u * waistY
         )
         lineTo(u * 0.400f, top + u * waistY)
         cubicTo(
-            u * 0.388f, top + u * 0.430f,
-            u * 0.368f, top + u * 0.360f,
-            u * 0.352f, top + u * shoulderY
+            u * 0.394f, top + u * 0.430f,
+            u * 0.380f, top + u * 0.360f,
+            u * 0.368f, top + u * shoulderY
         )
         close()
     }
@@ -118,17 +118,15 @@ private fun DrawScope.drawHuman(role: AgentRole, pose: AgentPose, phase: Float) 
             // قميص أبيض في فتحة البالطو + خطين ياقة
             drawPath(
                 Path().apply {
-                    moveTo(u * 0.462f, top + u * (shoulderY + 0.004f))
-                    lineTo(u * 0.538f, top + u * (shoulderY + 0.004f))
-                    lineTo(u * 0.500f, top + u * 0.378f)
+                    moveTo(u * 0.470f, top + u * (shoulderY + 0.004f))
+                    lineTo(u * 0.530f, top + u * (shoulderY + 0.004f))
+                    lineTo(u * 0.500f, top + u * 0.396f)
                     close()
                 },
                 color = Shirt
             )
-            drawLine(accent, pt(0.462f, shoulderY + 0.006f), pt(0.470f, waistY), u * 0.010f, StrokeCap.Round)
-            drawLine(accent, pt(0.538f, shoulderY + 0.006f), pt(0.530f, waistY), u * 0.010f, StrokeCap.Round)
-            // جيب صغير
-            drawLine(clothDark, pt(0.415f, 0.415f), pt(0.470f, 0.415f), u * 0.007f, StrokeCap.Round)
+            drawLine(accent, pt(0.470f, shoulderY + 0.004f), pt(0.500f, 0.396f), u * 0.009f, StrokeCap.Round)
+            drawLine(accent, pt(0.530f, shoulderY + 0.004f), pt(0.500f, 0.396f), u * 0.009f, StrokeCap.Round)
         }
         AgentRole.CODER -> {
             // كابوشة الهودي ورا الرقبة
@@ -178,6 +176,14 @@ private fun DrawScope.drawHuman(role: AgentRole, pose: AgentPose, phase: Float) 
         }
     }
 
+    // حزام عند الوسط
+    drawRoundRect(
+        color = Color(0xFF241F2A),
+        topLeft = Offset(u * 0.398f, top + u * 0.458f),
+        size = Size(u * 0.204f, u * 0.020f),
+        cornerRadius = CornerRadius(u * 0.006f)
+    )
+
     // ============ الرقبة ============
     drawRoundRect(
         color = SkinShade,
@@ -187,36 +193,37 @@ private fun DrawScope.drawHuman(role: AgentRole, pose: AgentPose, phase: Float) 
     )
 
     // ============ الدراعات ============
-    val shoulderL = pt(0.360f, shoulderY + 0.012f)
-    val shoulderR = pt(0.640f, shoulderY + 0.012f)
+    val shoulderL = pt(0.382f, shoulderY + 0.016f)
+    val shoulderR = pt(0.618f, shoulderY + 0.016f)
 
     fun arm(from: Offset, elbow: Offset, hand: Offset) {
-        drawLine(cloth, from, elbow, u * 0.062f, StrokeCap.Round)          // كم
+        drawLine(Ink, from, elbow, u * 0.070f, StrokeCap.Round)            // حد الكم
+        drawLine(cloth, from, elbow, u * 0.056f, StrokeCap.Round)          // كم
         drawLine(Skin, elbow, hand, u * 0.048f, StrokeCap.Round)           // دراع
-        drawCircle(Skin, u * 0.032f, hand)                                 // إيد
-        drawCircle(Ink, u * 0.032f, hand, style = Stroke(u * 0.007f))
+        drawOval(Skin, topLeft = Offset(hand.x - u * 0.030f, hand.y - u * 0.034f), size = Size(u * 0.060f, u * 0.068f))
+        drawOval(Ink, topLeft = Offset(hand.x - u * 0.030f, hand.y - u * 0.034f), size = Size(u * 0.060f, u * 0.068f), style = Stroke(u * 0.007f))
     }
 
     when (pose) {
         AgentPose.IDLE -> {
             val sway = sin(t) * 0.006f
-            arm(shoulderL, pt(0.320f, 0.372f + sway), pt(0.318f, 0.470f + sway))
-            arm(shoulderR, pt(0.680f, 0.372f - sway), pt(0.682f, 0.470f - sway))
+            arm(shoulderL, pt(0.330f, 0.392f + sway), pt(0.322f, 0.478f + sway))
+            arm(shoulderR, pt(0.670f, 0.392f - sway), pt(0.678f, 0.478f - sway))
         }
         AgentPose.THINKING -> {
             // يمين: مرفق لتحت وإيد عند الدقن. شمال: مسنودة على الوسط.
-            arm(shoulderR, pt(0.678f, 0.372f), pt(0.610f, 0.300f + breath / u))
-            arm(shoulderL, pt(0.322f, 0.372f), pt(0.430f, 0.430f))
+            arm(shoulderR, pt(0.690f, 0.368f), pt(0.588f, 0.246f + breath / u))
+            arm(shoulderL, pt(0.322f, 0.392f), pt(0.432f, 0.436f))
         }
         AgentPose.TYPING -> {
             val tap = sin(t * 3f) * 0.008f
             val tap2 = sin(t * 3f + PI.toFloat()) * 0.008f
-            arm(shoulderL, pt(0.330f, 0.372f), pt(0.398f, 0.452f + tap))
-            arm(shoulderR, pt(0.670f, 0.372f), pt(0.602f, 0.452f + tap2))
+            arm(shoulderL, pt(0.336f, 0.392f), pt(0.400f, 0.458f + tap))
+            arm(shoulderR, pt(0.664f, 0.392f), pt(0.600f, 0.458f + tap2))
         }
         AgentPose.REVIEWING -> {
-            arm(shoulderL, pt(0.330f, 0.380f), pt(0.428f, 0.408f))
-            arm(shoulderR, pt(0.670f, 0.380f), pt(0.572f, 0.408f))
+            arm(shoulderL, pt(0.336f, 0.396f), pt(0.428f, 0.412f))
+            arm(shoulderR, pt(0.664f, 0.396f), pt(0.572f, 0.412f))
             drawRoundRect(
                 color = Color(0xFFF2E9DA),
                 topLeft = Offset(u * 0.408f, top + u * 0.340f),
