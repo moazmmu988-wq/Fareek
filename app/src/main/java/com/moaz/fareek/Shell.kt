@@ -59,7 +59,8 @@ fun GlassBottomBar(
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val barHeight = 66.dp
         val itemWidth = maxWidth / destinations.size
-        val pillWidth = 46.dp
+        val pillWidth = 52.dp
+        val pillHeight = 30.dp
         val pillOffset by animateDpAsState(
             targetValue = itemWidth * selected + (itemWidth - pillWidth) / 2,
             animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow),
@@ -110,10 +111,10 @@ fun GlassBottomBar(
             // المؤشر: كبسولة رفيعة حوالين الأيقونة
             Box(
                 Modifier
-                    .offset(x = pillOffset)
-                    .align(Alignment.CenterStart)
-                    .size(width = pillWidth, height = barHeight - 18.dp)
-                    .clip(RoundedCornerShape(14.dp))
+                    .offset(x = pillOffset, y = (barHeight / 2 - pillHeight) / 2)
+                    .align(Alignment.TopStart)
+                    .size(width = pillWidth, height = pillHeight)
+                    .clip(RoundedCornerShape(pillHeight / 2))
                     .background(Brush.verticalGradient(listOf(pal.accent, pal.accentSoft)))
             )
             Row(Modifier.matchParentSize(), verticalAlignment = Alignment.CenterVertically) {

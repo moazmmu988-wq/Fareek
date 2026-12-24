@@ -1,5 +1,7 @@
 package com.moaz.fareek
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.CompositionLocalProvider
@@ -68,5 +70,18 @@ class ScreenshotTest {
     @Test
     fun bottomBar() = shot("bottom_bar", LayoutDirection.Rtl) {
         GlassBottomBar(selected = 0, onSelect = {}, hazeState = dev.chrisbanes.haze.HazeState())
+    }
+
+    /** الشكل الكامل: الغسيل المتدرّج تحت الكروت الزجاجية والشريط، مش شاشة معزولة. */
+    @Test
+    fun fullShell() = shot("shell", LayoutDirection.Rtl) {
+        val haze = androidx.compose.runtime.remember { dev.chrisbanes.haze.HazeState() }
+        Column(Modifier.fillMaxSize()) {
+            Box(Modifier.weight(1f)) {
+                AmbientBackdrop()
+                WorkScreen()
+            }
+            GlassBottomBar(selected = 0, onSelect = {}, hazeState = haze)
+        }
     }
 }

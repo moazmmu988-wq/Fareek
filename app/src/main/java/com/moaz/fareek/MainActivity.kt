@@ -8,6 +8,7 @@ import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -190,23 +191,23 @@ private fun ServiceBanner() {
     val pal = palette()
     Card(
         colors = CardDefaults.cardColors(
-            containerColor = if (on) pal.success.copy(alpha = 0.12f) else pal.warning.copy(alpha = 0.12f)
-        )
+            containerColor = if (on) pal.success.copy(alpha = 0.12f) else pal.warnTint.copy(alpha = 0.22f)
+        ),
+        border = BorderStroke(1.dp, if (on) pal.success.copy(alpha = 0.35f) else pal.warnTint.copy(alpha = 0.55f))
     ) {
         Column(Modifier.padding(10.dp)) {
             Text(
-                if (on) "خدمة إمكانية الوصول شغالة" else "خدمة إمكانية الوصول مقفولة",
-                color = if (on) pal.success else pal.warning, fontWeight = FontWeight.Bold
+                stringResource(if (on) R.string.banner_service_on else R.string.banner_service_off),
+                color = if (on) pal.success else pal.warnInk, fontWeight = FontWeight.Bold
             )
             Text(
-                if (on) "فريق يقدر يقرا الشاشة ويكتب فيها."
-                else "من غيرها مش هيقدر يكتب في جيمناي. دوس الزرار واختار فريق من القائمة.",
+                stringResource(if (on) R.string.banner_on_body else R.string.banner_off_body),
                 color = Dim, fontSize = 11.sp
             )
             Spacer(Modifier.height(6.dp))
             OutlinedButton(onClick = {
                 ctx.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            }) { Text(if (on) "إعدادات إمكانية الوصول" else "فعّل الخدمة") }
+            }) { Text(stringResource(if (on) R.string.banner_settings else R.string.banner_enable)) }
         }
     }
 }
@@ -241,7 +242,7 @@ private fun RoleRow(title: String, cfg: RoleCfg, onChange: () -> Unit) {
                     Text(cfg.pkg, color = Dim, fontSize = 10.sp, fontFamily = FontFamily.Monospace)
                 }
             }
-            TextButton(onClick = onChange) { Text("غيّر") }
+            TextButton(onClick = onChange) { Text(stringResource(R.string.work_change)) }
         }
     }
 }
@@ -264,9 +265,9 @@ internal fun WorkScreen() {
         val role = picking
         AppPickerDialog(
             title = when (role) {
-                "planner" -> "اختار اللي يخطط"
-                "coder" -> "اختار اللي يكتب الكود"
-                else -> "اختار اللي يراجع"
+                "planner" -> stringResource(R.string.pick_planner)
+                "coder" -> stringResource(R.string.pick_coder)
+                else -> stringResource(R.string.pick_reviewer)
             },
             onPick = { e ->
                 applyRole(ctx, role, RoleCfg(pkg = e.pkg, label = e.label, mode = MODE_APP))
@@ -291,8 +292,8 @@ internal fun WorkScreen() {
         OutlinedTextField(
             value = task,
             onValueChange = { task = it },
-            label = { Text("المهمة") },
-            placeholder = { Text("مثال: اكتب آلة حاسبة بـ Python") },
+            label = { Text(stringResource(R.string.work_task)) },
+            placeholder = { Text(stringResource(R.string.work_task_hint)) },
             modifier = Modifier.fillMaxWidth().heightIn(min = 90.dp),
             enabled = !state.running,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
@@ -300,9 +301,13 @@ internal fun WorkScreen() {
         )
         Spacer(Modifier.height(10.dp))
 
-        Text("المنصة", color = Dim, fontSize = 11.sp)
+        Text(stringResource(R.string.work_platform), color = Dim, fontSize = 11.sp)
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            listOf("auto" to "تلقائي", "android" to "أندرويد", "web" to "ويب").forEach { (id, label) ->
+            listOf(
+                "auto" to stringResource(R.string.platform_auto),
+                "android" to stringResource(R.string.platform_android),
+                "web" to stringResource(R.string.platform_web)
+            ).forEach { (id, label) ->
                 FilterChip(
                     selected = state.platform == id,
                     onClick = { Engine.setPlatform(id); Sel.setPlatform(ctx, id) },
@@ -312,15 +317,15 @@ internal fun WorkScreen() {
             }
         }
         Spacer(Modifier.height(6.dp))
-        RoleRow("المخطط", state.planner) { picking = "planner" }
+        RoleRow(stringResource(R.string.role_planner), state.planner) { picking = "planner" }
         Spacer(Modifier.height(6.dp))
-        RoleRow("المبرمج", state.coder) { picking = "coder" }
+        RoleRow(stringResource(R.string.role_coder), state.coder) { picking = "coder" }
         Spacer(Modifier.height(6.dp))
-        RoleRow("المراجع", state.reviewer) { picking = "reviewer" }
+        RoleRow(stringResource(R.string.role_reviewer), state.reviewer) { picking = "reviewer" }
         Spacer(Modifier.height(6.dp))
 
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("عدد الجولات", color = Dim, fontSize = 11.sp)
+            Text(stringResource(R.string.work_rounds), color = Dim, fontSize = 11.sp)
             Spacer(Modifier.width(6.dp))
             OutlinedButton(onClick = { Engine.setMaxRounds(state.maxRounds - 1) }, enabled = !state.running) { Text("−") }
             Text(" ${state.maxRounds} ", color = Color.White, fontWeight = FontWeight.Bold)
@@ -333,7 +338,7 @@ internal fun WorkScreen() {
                 haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                 Engine.stop()
             }, modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.buttonColors(containerColor = Red)) { Text("وقّف") }
+                colors = ButtonDefaults.buttonColors(containerColor = Red)) { Text(stringResource(R.string.work_stop)) }
         } else {
             Box(
                 Modifier
@@ -352,7 +357,7 @@ internal fun WorkScreen() {
                         contentColor = palette().onAccent
                     ),
                     elevation = ButtonDefaults.buttonElevation(0.dp)
-                ) { Text("ابدأ", fontWeight = FontWeight.Bold) }
+                ) { Text(stringResource(R.string.work_start), fontWeight = FontWeight.Bold) }
             }
         }
 
@@ -366,7 +371,7 @@ internal fun WorkScreen() {
 
         if (state.plan.isNotBlank()) {
             Spacer(Modifier.height(8.dp))
-            Text("الخطة", color = Blue, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+            Text(stringResource(R.string.work_plan), color = Blue, fontWeight = FontWeight.Bold, fontSize = 12.sp)
             Card(colors = CardDefaults.cardColors(containerColor = Panel)) {
                 SelectionContainer {
                     Text(
@@ -388,16 +393,16 @@ internal fun WorkScreen() {
                 }
             }
             Spacer(Modifier.height(4.dp))
-            TextButton(onClick = { copy(ctx, state.log.joinToString("\n")) }) { Text("انسخ اللوج كله") }
+            TextButton(onClick = { copy(ctx, state.log.joinToString("\n")) }) { Text(stringResource(R.string.work_copy_log)) }
         }
 
         if (state.code.isNotBlank()) {
             Spacer(Modifier.height(8.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("الكود النهائي", color = Accent, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.work_final_code), color = Accent, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.weight(1f))
-                TextButton(onClick = { copy(ctx, state.code) }) { Text("انسخ") }
-                TextButton(onClick = { share(ctx, state.code) }) { Text("ابعت كنص") }
+                TextButton(onClick = { copy(ctx, state.code) }) { Text(stringResource(R.string.work_copy)) }
+                TextButton(onClick = { share(ctx, state.code) }) { Text(stringResource(R.string.work_send_text)) }
             }
             Card(colors = CardDefaults.cardColors(containerColor = Panel)) {
                 SelectionContainer {
@@ -410,19 +415,19 @@ internal fun WorkScreen() {
             }
             Spacer(Modifier.height(6.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                OutlinedButton(onClick = { Engine.saveNow(ctx, task) }) { Text("احفظ كملفات", fontSize = 12.sp) }
+                OutlinedButton(onClick = { Engine.saveNow(ctx, task) }) { Text(stringResource(R.string.work_save_files), fontSize = 12.sp) }
                 if (state.files.isNotEmpty()) {
                     Button(onClick = {
                         if (state.zipPath.isNotBlank()) shareFile(ctx, state.zipPath)
                         else if (state.files.size == 1) shareFile(ctx, state.files[0].path)
                         else state.files.forEach { shareFile(ctx, it.path) }
-                    }) { Text(if (state.files.size > 1) "ابعت الـZIP" else "ابعت الملف", fontSize = 12.sp) }
-                    OutlinedButton(onClick = { openFile(ctx, state.files[0].path) }) { Text("افتح الملف", fontSize = 12.sp) }
+                    }) { Text(stringResource(if (state.files.size > 1) R.string.work_send_zip else R.string.work_send_file), fontSize = 12.sp) }
+                    OutlinedButton(onClick = { openFile(ctx, state.files[0].path) }) { Text(stringResource(R.string.work_open_file), fontSize = 12.sp) }
                 }
             }
             if (state.files.isNotEmpty()) {
                 Spacer(Modifier.height(6.dp))
-                Text("الملفات (${state.files.size})", color = Dim, fontSize = 11.sp)
+                Text(stringResource(R.string.work_files, state.files.size), color = Dim, fontSize = 11.sp)
                 state.files.forEach { f ->
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text(
@@ -440,7 +445,7 @@ internal fun WorkScreen() {
 
         if (state.review.isNotBlank() && state.phase != Phase.DONE) {
             Spacer(Modifier.height(10.dp))
-            Text("ملاحظات المراجع", color = Warn, fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.work_reviewer_notes), color = Warn, fontWeight = FontWeight.Bold)
             Card(colors = CardDefaults.cardColors(containerColor = Panel)) {
                 SelectionContainer {
                     Text(

@@ -120,7 +120,7 @@ fun SettingsScreen(onDiagnostics: () -> Unit, onChanged: () -> Unit) {
         }
         Section(stringResource(R.string.settings_diagnostics)) {
             Text(
-                "افتح شاشة التشخيص",
+                stringResource(R.string.settings_diagnostics_open),
                 color = pal.accent,
                 fontSize = 13.sp,
                 modifier = Modifier.clickable { onDiagnostics() }
