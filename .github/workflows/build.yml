@@ -28,6 +28,14 @@ jobs:
           git clone --depth 1 --branch v1.2.0 https://github.com/ggml-org/llama.cpp app/src/main/cpp/llama.cpp
           ls app/src/main/cpp/llama.cpp | head
 
+      - name: Host inference test (same C++ core, on the runner)
+        run: |
+          cmake -S app/src/main/cpp/host -B /tmp/hostbuild -DCMAKE_BUILD_TYPE=Release
+          cmake --build /tmp/hostbuild -j4 --target fareek_host_test
+          curl -sL --retry 3 -o /tmp/small.gguf "https://huggingface.co/unsloth/Qwen3-0.6B-GGUF/resolve/main/Qwen3-0.6B-Q4_K_M.gguf"
+          ls -l /tmp/small.gguf
+          /tmp/hostbuild/fareek_host_test /tmp/small.gguf
+
       - name: Unit tests
         run: gradle :app:testDebugUnitTest --no-daemon --stacktrace
 

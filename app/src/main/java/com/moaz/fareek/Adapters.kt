@@ -55,6 +55,7 @@ abstract class BaseAdapter : AppAdapter {
         }
 
         log("بفتح ${displayName} • $target")
+        log("التقاط #${ScreenCapture.current() + 1} جاي بعد الفتح")
         log("الشاشة: ${launch.component?.flattenToShortString() ?: target}")
         try {
             ctx.startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED))
@@ -157,10 +158,11 @@ abstract class BaseAdapter : AppAdapter {
             } else {
                 away = 0
             }
+            val shot = ScreenCapture.take()
             val now = Nodes.replyText()
             if (now.isNotBlank() && !announced) {
                 announced = true
-                log("الرد بيظهر…")
+                log("الرد بيظهر… (${ScreenCapture.describe(shot)})")
             }
             if (now.isNotBlank() && now == last) stable++ else stable = 0
             last = now

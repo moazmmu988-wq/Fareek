@@ -14,7 +14,13 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-enum class Phase { IDLE, CODING, REVIEWING, DONE, FAILED, STOPPED }
+enum class Phase { IDLE, PLANNING, CODING, REVIEWING, DONE, FAILED, STOPPED }
+
+/** دور في الفريق: يا تطبيق على الموبايل، يا الدماغ المحلي. */
+data class RoleCfg(val pkg: String = "", val label: String = "", val brain: Boolean = false) {
+    fun configured(): Boolean = brain || pkg.isNotBlank()
+    fun display(): String = if (brain) "الدماغ المحلي" else label.ifBlank { pkg.ifBlank { "مش مختار" } }
+}
 
 data class RunState(
     val running: Boolean = false,
@@ -23,19 +29,20 @@ data class RunState(
     val maxRounds: Int = 3,
     val status: String = "جاهز",
     val log: List<String> = emptyList(),
+    val plan: String = "",
     val code: String = "",
     val review: String = "",
-    val coderPkg: String = "",
-    val coderLabel: String = "",
-    val reviewerPkg: String = "",
-    val reviewerLabel: String = "",
+    val planner: RoleCfg = RoleCfg(),
+    val coder: RoleCfg = RoleCfg(),
+    val reviewer: RoleCfg = RoleCfg(),
     val files: List<OutFile> = emptyList(),
     val zipPath: String = "",
     val runDir: String = ""
 )
 
 /**
- * الحلقة: مبرمج → مراجع → (لو فيه أخطاء) تصليح → مراجعة تانية، لحد ما يعدّي أو تخلص الجولات.
+ * الفريق: مخطط → مبرمج → مراجع. لو المراجع رفض، الملاحظات ترجع للمبرمج،
+ * ولو المشكلة في الخطة نفسها، ترجع للمخطط يصلّحها الأول.
  */
 object Engine {
 
@@ -52,14 +59,9 @@ object Engine {
     }
 
     fun setMaxRounds(n: Int) { _state.value = _state.value.copy(maxRounds = n.coerceIn(1, 10)) }
-
-    fun setCoder(pkg: String, label: String) {
-        _state.value = _state.value.copy(coderPkg = pkg, coderLabel = label)
-    }
-
-    fun setReviewer(pkg: String, label: String) {
-        _state.value = _state.value.copy(reviewerPkg = pkg, reviewerLabel = label)
-    }
+    fun setPlanner(cfg: RoleCfg) { _state.value = _state.value.copy(planner = cfg) }
+    fun setCoder(cfg: RoleCfg) { _state.value = _state.value.copy(coder = cfg) }
+    fun setReviewer(cfg: RoleCfg) { _state.value = _state.value.copy(reviewer = cfg) }
 
     fun stop() {
         job?.cancel()
@@ -72,52 +74,53 @@ object Engine {
         val cur = _state.value
         if (cur.running) return
         _state.value = cur.copy(
-            running = true, phase = Phase.IDLE, round = 0, log = emptyList(), code = "",
+            running = true, phase = Phase.IDLE, round = 0, log = emptyList(), plan = "", code = "",
             review = "", status = "ببدأ", maxRounds = maxRounds.coerceIn(1, 10),
             files = emptyList(), zipPath = "", runDir = ""
         )
-
         val appCtx = ctx.applicationContext
-        val coder = Adapters.forPackage(cur.coderPkg, cur.coderLabel)
-        val reviewer = Adapters.forPackage(cur.reviewerPkg, cur.reviewerLabel)
 
         job = scope.launch {
+            var plan = ""
             var code = ""
             try {
                 check(task.isNotBlank()) { "المهمة فاضية. اكتب المطلوب الأول." }
-                check(cur.coderPkg.isNotBlank()) { "اختار التطبيق اللي هيكتب الكود." }
-                check(cur.reviewerPkg.isNotBlank()) { "اختار التطبيق اللي هيراجع." }
                 check(FareekService.isRunning()) { "خدمة إمكانية الوصول مش شغالة. فعّلها من فوق." }
-                check(coder.isInstalled(appCtx)) { "تطبيق ${coder.displayName} مش متسطّب." }
-                check(reviewer.isInstalled(appCtx)) { "تطبيق ${reviewer.displayName} مش متسطّب." }
+                check(cur.planner.configured()) { "اختار مين يخطط." }
+                check(cur.coder.configured()) { "اختار مين يكتب الكود." }
+                check(cur.reviewer.configured()) { "اختار مين يراجع." }
+                checkBrainReady(appCtx, cur)
 
                 log("المهمة: ${task.take(80)}${if (task.length > 80) "…" else ""}")
-                log("المبرمج: ${coder.displayName} • المراجع: ${reviewer.displayName} • الجولات: ${_state.value.maxRounds}")
+                log("المخطط: ${cur.planner.display()} • المبرمج: ${cur.coder.display()} • المراجع: ${cur.reviewer.display()} • الجولات: ${cur.maxRounds}")
 
-                var prompt = coderPrompt(task)
-                var review = ""
+                _state.value = _state.value.copy(phase = Phase.PLANNING, status = "بيتخطط")
+                log("— المخطط بيحضّر الخطة")
+                plan = ask(appCtx, "المخطط", cur.planner, plannerPrompt(task), ::log)
+                _state.value = _state.value.copy(plan = plan)
+                log("الخطة (${plan.length} حرف): ${plan.take(160).replace("\n", " ")}…")
+
                 var round = 0
-                val maxRounds = _state.value.maxRounds
-
+                val maxRounds = cur.maxRounds
                 while (round < maxRounds) {
                     if (!FareekService.isRunning()) error("خدمة إمكانية الوصول اتقفلت في نص الشغل. شغّلها وابدأ تاني.")
                     round++
-                    _state.value = _state.value.copy(round = round, phase = Phase.CODING, status = "جولة $round: بكتب")
-                    log("— جولة $round: ببعت للمبرمج ${coder.displayName}")
-                    coder.sendPrompt(appCtx, prompt, ::log)
-                    code = coder.awaitReply(appCtx, ::log)
+                    _state.value = _state.value.copy(round = round, phase = Phase.CODING, status = "جولة $round: بيكتب")
+                    log("— جولة $round: المبرمج بيكتب على الخطة")
+                    code = ask(appCtx, "المبرمج", cur.coder, coderPrompt(task, plan), ::log)
                     if (code.isBlank()) error("المبرمج رجّع رد فاضي.")
                     _state.value = _state.value.copy(code = code)
                     log("استلمت كود ${code.length} حرف")
 
                     _state.value = _state.value.copy(phase = Phase.REVIEWING, status = "جولة $round: بيراجع")
-                    log("— ببعت الكود للمراجع ${reviewer.displayName}")
-                    reviewer.sendPrompt(appCtx, reviewPrompt(task, code, round), ::log)
-                    review = reviewer.awaitReply(appCtx, ::log)
+                    log("— المراجع بيراجع الكود والخطة")
+                    val review = ask(appCtx, "المراجع", cur.reviewer, reviewPrompt(task, plan, code, round), ::log)
                     _state.value = _state.value.copy(review = review)
                     log("رأي المراجع: ${review.take(100).replace("\n", " ")}…")
 
-                    when (LoopRules.afterReview(round, maxRounds, Verdict.passed(review))) {
+                    val passed = Verdict.passed(review)
+                    val planBad = PlanVerdict.bad(review)
+                    when (LoopRules.afterReview(round, maxRounds, passed)) {
                         LoopDecision.PASS -> {
                             log("المراجع عدّى الكود ✅")
                             saveFiles(appCtx, task, code)
@@ -125,8 +128,15 @@ object Engine {
                             return@launch
                         }
                         LoopDecision.FIX -> {
-                            log("المراجع رفض الكود، هرجّع الملاحظات للمبرمج")
-                            prompt = fixPrompt(task, code, review)
+                            if (planBad) {
+                                log("المراجع شايف إن الخطة نفسها غلط، هرجّعها للمخطط")
+                                _state.value = _state.value.copy(phase = Phase.PLANNING, status = "جولة $round: إعادة تخطيط")
+                                plan = ask(appCtx, "المخطط", cur.planner, replanPrompt(task, plan, review), ::log)
+                                _state.value = _state.value.copy(plan = plan)
+                                log("الخطة الجديدة: ${plan.take(140).replace("\n", " ")}…")
+                            } else {
+                                log("المراجع رفض الكود، الملاحظات هترجع للمبرمج")
+                            }
                         }
                         LoopDecision.EXHAUSTED -> {
                             log("ده آخر جولة، والمراجع لسه رافض.")
@@ -149,6 +159,34 @@ object Engine {
         }
     }
 
+    private fun checkBrainReady(ctx: Context, st: RunState) {
+        val anyBrain = st.planner.brain || st.coder.brain || st.reviewer.brain
+        if (!anyBrain) return
+        check(LocalBrain.isDownloaded(ctx)) { "دور متحوّل على الدماغ المحلي، ومفيش موديل متحمّل. نزّله من تاب الدماغ." }
+        check(LocalBrain.isReady(ctx)) { "الدماغ المحلي مش محمّل في الرام. افتح تاب الدماغ ودوس «حمّل الموديل في الرام»." }
+    }
+
+    /** بيسأل دور واحد: يا تطبيق، يا الدماغ المحلي. */
+    private suspend fun ask(
+        ctx: Context,
+        role: String,
+        cfg: RoleCfg,
+        prompt: String,
+        log: (String) -> Unit
+    ): String {
+        if (cfg.brain) {
+            log("$role: الدماغ المحلي")
+            val out = LocalBrain.roleText(prompt, if (role == "المبرمج") 700 else 420)
+            log("$role (دماغ): ${out.length} حرف • ${LocalBrain.detailLine()}")
+            return out
+        }
+        val adapter = Adapters.forPackage(cfg.pkg, cfg.label)
+        if (!adapter.isInstalled(ctx)) throw AdapterException("تطبيق $role (${adapter.displayName}) مش متسطّب.")
+        log("$role: ${adapter.displayName}")
+        adapter.sendPrompt(ctx, prompt, log)
+        return adapter.awaitReply(ctx, log)
+    }
+
     fun saveNow(ctx: Context, task: String) {
         val code = _state.value.code
         if (code.isBlank()) {
@@ -161,11 +199,7 @@ object Engine {
     private fun saveFiles(ctx: Context, task: String, code: String) {
         try {
             val run = OutputFiles.saveRun(ctx, task, code)
-            _state.value = _state.value.copy(
-                files = run.files,
-                zipPath = run.zip,
-                runDir = run.dir
-            )
+            _state.value = _state.value.copy(files = run.files, zipPath = run.zip, runDir = run.dir)
             log("اتحفظ ${run.files.size} ملف في ${run.dir}")
             run.files.forEach { log("  • ${it.name} (${OutputFiles.human(it.size)})") }
             log("ZIP: ${run.zip}")
@@ -174,32 +208,44 @@ object Engine {
         }
     }
 
-    private fun coderPrompt(task: String): String = buildString {
-        append("انت المبرمج في فريق شغال مع مراجع.\n\nالمهمة:\n")
+    private fun plannerPrompt(task: String): String = buildString {
+        append("انت المخطط في فريق برمجة. المهمة:\n")
         append(task.trim())
-        append("\n\nاكتب الكود كامل وجاهز للتشغيل، في بلوك كود واحد.")
-        append(" متسألش أسئلة ولا تستنى توضيح: اختار الحل المعقول وكمّل.")
-        append(" مفيش شرح طويل، الكود وبس مع سطرين توضيح لو لازم.")
+        append("\n\nاكتب خطة قصيرة مرقّمة: الملفات اللي هتتعمل، الخطوات بالترتيب، وأي مكتبات أو قرارات مهمة.")
+        append(" مفيش كود في الخطة. مفيش مقدمات. خلّيها في حدود 10 أسطر.")
     }
 
-    private fun reviewPrompt(task: String, code: String, round: Int): String = buildString {
-        append("انت المراجع في فريق. دي جولة $round.\n\nالمهمة الأصلية:\n")
+    private fun replanPrompt(task: String, plan: String, review: String): String = buildString {
+        append("المراجع قال إن الخطة نفسها فيها مشكلة.\n\nالمهمة:\n")
         append(task.trim())
-        append("\n\nالكود اللي كتبه المبرمج:\n```\n")
-        append(code.take(12000))
+        append("\n\nالخطة القديمة:\n")
+        append(plan.take(3000))
+        append("\n\nملاحظات المراجع:\n")
+        append(review.take(3000))
+        append("\n\nاكتب خطة مصححة قصيرة مرقّمة. مفيش كود.")
+    }
+
+    private fun coderPrompt(task: String, plan: String): String = buildString {
+        append("انت المبرمج في فريق. المهمة:\n")
+        append(task.trim())
+        append("\n\nخطة الفريق:\n")
+        append(plan.take(3000))
+        append("\n\nاكتب الكود كامل وجاهز للتشغيل، في بلوكات كود، وكل بلوك يبقى ملف لوحده.")
+        append(" حط اسم الملف قبل كل بلوك أو في أول سطر تعليق جواه.")
+        append(" متسألش أسئلة ولا تستنى توضيح: اختار الحل المعقول وكمّل.")
+    }
+
+    private fun reviewPrompt(task: String, plan: String, code: String, round: Int): String = buildString {
+        append("انت المراجع في فريق. دي جولة $round.\n\nالمهمة:\n")
+        append(task.trim())
+        append("\n\nالخطة:\n")
+        append(plan.take(2500))
+        append("\n\nالكود:\n```\n")
+        append(code.take(10000))
         append("\n```\n\nراجعه بجدية: أخطاء منطق، أخطاء بتوقف التشغيل، حاجات ناقصة من المهمة.")
         append(" متخترعش مشاكل. لو الكود شغال ومكمّل المهمة، عدّيه.")
         append("\n\nفي آخر ردك اكتب سطر لوحده بالظبط واحد من الاتنين:\nVERDICT: PASS\nأو\nVERDICT: FAIL")
-        append("\nولو FAIL، اكتب تحته المشاكل مرقّمة، كل واحدة مع الإصلاح المطلوب.")
-    }
-
-    private fun fixPrompt(task: String, code: String, review: String): String = buildString {
-        append("المراجع رفض الكود. دي ملاحظاته:\n\n")
-        append(review.take(6000))
-        append("\n\nوده الكود اللي راجعه:\n```\n")
-        append(code.take(12000))
-        append("\n```\n\nالمهمة الأصلية:\n")
-        append(task.trim())
-        append("\n\nصلّح كل الملاحظات وأعد الكود كامل في بلوك كود واحد.")
+        append("\nولو الخطة نفسها هي اللي غلط (مش الكود)، اكتب كمان سطر لوحده:\nPLAN: BAD")
+        append("\nولو FAIL، اكتب المشاكل مرقّمة، كل واحدة مع الإصلاح المطلوب.")
     }
 }

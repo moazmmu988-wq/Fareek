@@ -122,21 +122,29 @@ private fun ServiceBanner() {
 }
 
 @Composable
-private fun RoleRow(title: String, label: String, pkg: String, onChange: () -> Unit) {
+private fun RoleRow(title: String, cfg: RoleCfg, onChange: () -> Unit) {
     val ctx = LocalContext.current
     Card(colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth()) {
         Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (pkg.isNotBlank()) AppIcon(ctx, pkg, 34) else Box(
+            if (cfg.brain) {
+                Box(
+                    Modifier.size(34.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xFF12281C)),
+                    contentAlignment = Alignment.Center
+                ) { Text("🧠", fontSize = 16.sp) }
+            } else if (cfg.pkg.isNotBlank()) AppIcon(ctx, cfg.pkg, 34) else Box(
                 Modifier.size(34.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xFF2A3340))
             )
             Spacer(Modifier.width(8.dp))
             Column(Modifier.weight(1f)) {
                 Text(title, color = Dim, fontSize = 10.sp)
                 Text(
-                    if (pkg.isBlank()) "مفيش تطبيق مختار" else label.ifBlank { pkg },
-                    color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold
+                    cfg.display(),
+                    color = if (cfg.configured()) Color.White else Warn,
+                    fontSize = 13.sp, fontWeight = FontWeight.Bold
                 )
-                if (pkg.isNotBlank()) Text(pkg, color = Dim, fontSize = 10.sp, fontFamily = FontFamily.Monospace)
+                if (!cfg.brain && cfg.pkg.isNotBlank()) {
+                    Text(cfg.pkg, color = Dim, fontSize = 10.sp, fontFamily = FontFamily.Monospace)
+                }
             }
             TextButton(onClick = onChange) { Text("غيّر") }
         }
@@ -156,16 +164,19 @@ private fun WorkScreen() {
     }
 
     if (picking.isNotBlank()) {
+        val role = picking
         AppPickerDialog(
-            title = if (picking == "coder") "اختار اللي يكتب الكود" else "اختار اللي يراجع",
+            title = when (role) {
+                "planner" -> "اختار اللي يخطط"
+                "coder" -> "اختار اللي يكتب الكود"
+                else -> "اختار اللي يراجع"
+            },
             onPick = { e ->
-                if (picking == "coder") {
-                    Engine.setCoder(e.pkg, e.label)
-                    Sel.setCoder(ctx, e.pkg, e.label)
-                } else {
-                    Engine.setReviewer(e.pkg, e.label)
-                    Sel.setReviewer(ctx, e.pkg, e.label)
-                }
+                applyRole(ctx, role, RoleCfg(pkg = e.pkg, label = e.label, brain = false))
+                picking = ""
+            },
+            onBrain = {
+                applyRole(ctx, role, RoleCfg(brain = true))
                 picking = ""
             },
             onDismiss = { picking = "" }
@@ -186,9 +197,11 @@ private fun WorkScreen() {
         )
         Spacer(Modifier.height(10.dp))
 
-        RoleRow("المبرمج", state.coderLabel, state.coderPkg) { picking = "coder" }
+        RoleRow("المخطط", state.planner) { picking = "planner" }
         Spacer(Modifier.height(6.dp))
-        RoleRow("المراجع", state.reviewerLabel, state.reviewerPkg) { picking = "reviewer" }
+        RoleRow("المبرمج", state.coder) { picking = "coder" }
+        Spacer(Modifier.height(6.dp))
+        RoleRow("المراجع", state.reviewer) { picking = "reviewer" }
         Spacer(Modifier.height(6.dp))
 
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -213,6 +226,20 @@ private fun WorkScreen() {
 
         Spacer(Modifier.height(8.dp))
         Text(state.status, color = if (state.phase == Phase.FAILED) Red else Blue, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+
+        if (state.plan.isNotBlank()) {
+            Spacer(Modifier.height(8.dp))
+            Text("الخطة", color = Blue, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+            Card(colors = CardDefaults.cardColors(containerColor = Panel)) {
+                SelectionContainer {
+                    Text(
+                        state.plan,
+                        modifier = Modifier.fillMaxWidth().padding(8.dp).heightIn(max = 200.dp).verticalScroll(rememberScrollState()),
+                        color = Body, fontSize = 11.sp
+                    )
+                }
+            }
+        }
 
         if (state.log.isNotEmpty()) {
             Spacer(Modifier.height(8.dp))
@@ -292,7 +319,12 @@ private fun WorkScreen() {
 }
 
 @Composable
-private fun AppPickerDialog(title: String, onPick: (Apps.Entry) -> Unit, onDismiss: () -> Unit) {
+private fun AppPickerDialog(
+    title: String,
+    onPick: (Apps.Entry) -> Unit,
+    onBrain: () -> Unit,
+    onDismiss: () -> Unit
+) {
     val ctx = LocalContext.current
     var query by remember { mutableStateOf("") }
     val all = remember { Apps.launcherApps(ctx) }
@@ -305,6 +337,11 @@ private fun AppPickerDialog(title: String, onPick: (Apps.Entry) -> Unit, onDismi
         Surface(color = Panel, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth().heightIn(max = 580.dp)) {
             Column(Modifier.padding(12.dp)) {
                 Text(title, color = Accent, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(6.dp))
+                OutlinedButton(onClick = onBrain, modifier = Modifier.fillMaxWidth()) {
+                    Text("🧠 استخدم الدماغ المحلي بدل تطبيق", fontSize = 12.sp)
+                }
+                Text("الدماغ المحلي أضعف من التطبيقات، بس شغال من غير نت.", color = Dim, fontSize = 10.sp)
                 Spacer(Modifier.height(6.dp))
                 OutlinedTextField(
                     value = query, onValueChange = { query = it },
@@ -387,11 +424,15 @@ private fun AppsScreen() {
                 Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                     TextButton(onClick = { copy(ctx, e.pkg); note = "اتنسخ: ${e.pkg}" }) { Text("انسخ", fontSize = 11.sp) }
                     TextButton(onClick = {
-                        Engine.setCoder(e.pkg, e.label); Sel.setCoder(ctx, e.pkg, e.label)
+                        applyRole(ctx, "planner", RoleCfg(pkg = e.pkg, label = e.label))
+                        note = "المخطط بقى ${e.label}"
+                    }) { Text("مخطط", fontSize = 11.sp) }
+                    TextButton(onClick = {
+                        applyRole(ctx, "coder", RoleCfg(pkg = e.pkg, label = e.label))
                         note = "المبرمج بقى ${e.label}"
                     }) { Text("مبرمج", fontSize = 11.sp) }
                     TextButton(onClick = {
-                        Engine.setReviewer(e.pkg, e.label); Sel.setReviewer(ctx, e.pkg, e.label)
+                        applyRole(ctx, "reviewer", RoleCfg(pkg = e.pkg, label = e.label))
                         note = "المراجع بقى ${e.label}"
                     }) { Text("مراجع", fontSize = 11.sp) }
                 }
@@ -479,6 +520,7 @@ private fun BrainScreen() {
                     color = if (st.loaded) Accent else Dim, fontSize = 12.sp
                 )
                 Text(LocalBrain.speedLine(), color = Dim, fontSize = 11.sp)
+                Text(LocalBrain.detailLine(), color = Dim, fontSize = 10.sp)
                 if (st.note.isNotBlank()) Text(st.note, color = Warn, fontSize = 11.sp)
                 Spacer(Modifier.height(6.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -524,7 +566,11 @@ private fun BrainScreen() {
                     val out = LocalBrain.rawDecide(
                         "اختار خطوة واحدة عشان أكتب رسالة في خانة الكتابة وأضغط إرسال", tree.text, emptyList()
                     )
-                    test = if (out.isBlank()) "مفيش رد. الموديل محمّل؟" else out
+                    test = if (out.isBlank()) {
+                        "مفيش رد.\n${LocalBrain.detailLine()}"
+                    } else {
+                        "النص:\n$out\n\nالتفاصيل: ${LocalBrain.detailLine()}"
+                    }
                     busy = false
                 }
             },
@@ -674,26 +720,55 @@ private fun installed(ctx: Context, pkg: String): Boolean = try {
     false
 }
 
+private fun applyRole(ctx: Context, role: String, cfg: RoleCfg) {
+    when (role) {
+        "planner" -> Engine.setPlanner(cfg)
+        "coder" -> Engine.setCoder(cfg)
+        "reviewer" -> Engine.setReviewer(cfg)
+    }
+    Sel.set(ctx, role, cfg)
+}
+
+private fun pkgOf(id: String): String = Adapters.known.firstOrNull { it.id == id }?.packageName ?: ""
+
 private fun bootstrapSelection(ctx: Context) {
     val st = Engine.state.value
-    if (st.coderPkg.isBlank()) {
-        val (p, l) = Sel.coder(ctx)
-        if (p.isNotBlank()) {
-            Engine.setCoder(p, l)
+
+    if (!st.planner.configured()) {
+        val saved = Sel.get(ctx, "planner")
+        if (saved.configured()) {
+            Engine.setPlanner(saved)
         } else {
-            val gem = Adapters.known.firstOrNull { it.id == "gemini" }!!.packageName
-            if (installed(ctx, gem)) Engine.setCoder(gem, "جيمناي")
+            val deep = pkgOf("deepseek")
+            val gem = pkgOf("gemini")
+            val gpt = pkgOf("chatgpt")
+            when {
+                installed(ctx, deep) -> Engine.setPlanner(RoleCfg(deep, "ديب سيك"))
+                installed(ctx, gem) -> Engine.setPlanner(RoleCfg(gem, "جيمناي"))
+                installed(ctx, gpt) -> Engine.setPlanner(RoleCfg(gpt, "شات جيبتي"))
+            }
         }
     }
-    if (Engine.state.value.reviewerPkg.isBlank()) {
-        val (p, l) = Sel.reviewer(ctx)
-        if (p.isNotBlank()) {
-            Engine.setReviewer(p, l)
+    if (!st.coder.configured()) {
+        val saved = Sel.get(ctx, "coder")
+        if (saved.configured()) {
+            Engine.setCoder(saved)
         } else {
-            val gpt = Adapters.known.firstOrNull { it.id == "chatgpt" }!!.packageName
-            val cur = Engine.state.value
-            if (installed(ctx, gpt)) Engine.setReviewer(gpt, "شات جيبتي")
-            else if (cur.coderPkg.isNotBlank()) Engine.setReviewer(cur.coderPkg, cur.coderLabel)
+            val gem = pkgOf("gemini")
+            if (installed(ctx, gem)) Engine.setCoder(RoleCfg(gem, "جيمناي"))
+        }
+    }
+    if (!Engine.state.value.reviewer.configured()) {
+        val saved = Sel.get(ctx, "reviewer")
+        if (saved.configured()) {
+            Engine.setReviewer(saved)
+        } else {
+            val gpt = pkgOf("chatgpt")
+            val gem = pkgOf("gemini")
+            when {
+                installed(ctx, gpt) -> Engine.setReviewer(RoleCfg(gpt, "شات جيبتي"))
+                installed(ctx, gem) -> Engine.setReviewer(RoleCfg(gem, "جيمناي"))
+            }
         }
     }
 }

@@ -26,6 +26,17 @@ data class ModelSpec(
     val speedNote: String
 )
 
+data class GenResult(
+    val ok: Boolean = false,
+    val text: String = "",
+    val error: String = "",
+    val stage: String = "",
+    val promptTokens: Int = 0,
+    val genTokens: Int = 0,
+    val ms: Long = 0,
+    val truncated: Boolean = false
+)
+
 data class BrainState(
     val enabled: Boolean = false,
     val libOk: Boolean = false,
@@ -39,6 +50,10 @@ data class BrainState(
     val loading: Boolean = false,
     val lastMillis: Long = 0,
     val lastTokens: Int = 0,
+    val lastPromptTokens: Int = 0,
+    val lastTruncated: Boolean = false,
+    val lastError: String = "",
+    val lastStage: String = "",
     val note: String = ""
 ) {
     val tokPerSec: Double
@@ -50,6 +65,9 @@ data class BrainState(
  * بيختار خطوة الشاشة بس. لو أي حاجة ناقصة، التطبيق بيكمّل بطرقه العادية.
  */
 object LocalBrain {
+
+    const val N_CTX = 2048
+    const val TREE_CHARS = 1200
 
     val MODELS = listOf(
         ModelSpec(
@@ -256,14 +274,57 @@ object LocalBrain {
         _state.value = _state.value.copy(loaded = false)
     }
 
-    /** بيسأل الموديل قرار واحد ويرجّع النص الخام، ويسجّل الوقت والتوكنز. */
+    /** بيولّد نص من الموديل ويرجّع كل التفاصيل (نجاح، خطأ، توكنز، وقت). */
+    suspend fun generate(prompt: String, maxTokens: Int = 128): GenResult {
+        if (!libOk) return GenResult(error = "المكتبة الأصلية مش موجودة في النسخة دي", stage = "lib")
+        if (!nativeReady()) return GenResult(error = "الموديل مش محمّل في الرام", stage = "model")
+        if (prompt.isBlank()) return GenResult(error = "البرومبت فاضي", stage = "prompt")
+
+        val raw = try {
+            withTimeout(180_000) {
+                withContext(Dispatchers.Default) { nativeGenerate(prompt, maxTokens, 4, N_CTX) }
+            }
+        } catch (e: Exception) {
+            val g = GenResult(error = "التوليد اتأخر أو وقع: ${e.message}", stage = "timeout")
+            _state.value = _state.value.copy(lastError = g.error, lastStage = g.stage)
+            return g
+        }
+        val g = parseGen(raw)
+        _state.value = _state.value.copy(
+            lastMillis = g.ms, lastTokens = g.genTokens, lastPromptTokens = g.promptTokens,
+            lastTruncated = g.truncated, lastError = g.error, lastStage = g.stage
+        )
+        Log.i("FareekBrain", "gen ok=${g.ok} stage=${g.stage} prompt=${g.promptTokens} gen=${g.genTokens} ms=${g.ms} trunc=${g.truncated} err=${g.error}")
+        return g
+    }
+
+    private fun parseGen(raw: String): GenResult {
+        if (raw.isBlank()) return GenResult(error = "الطبقة الأصلية مرجّعتش أي حاجة", stage = "native_empty")
+        return try {
+            val o = JSONObject(raw)
+            GenResult(
+                ok = o.optBoolean("ok", false),
+                text = o.optString("text", ""),
+                error = o.optString("error", ""),
+                stage = o.optString("stage", ""),
+                promptTokens = o.optInt("promptTokens", 0),
+                genTokens = o.optInt("genTokens", 0),
+                ms = o.optLong("ms", 0),
+                truncated = o.optBoolean("truncated", false)
+            )
+        } catch (e: Exception) {
+            GenResult(error = "رد الطبقة الأصلية مش مفهوم: ${raw.take(200)}", stage = "native_parse")
+        }
+    }
+
+    /** قرار واحد للدماغ: بيرجّع النص الخام، والتفاصيل بتتحفظ في الحالة. */
     suspend fun rawDecide(goal: String, tree: String, history: List<String>, maxTokens: Int = 96): String {
         if (!libOk || !nativeReady()) return ""
         val sys = "انت طبقة قرار جوه تطبيق أندرويد. بتشوف شجرة الشاشة وبتختار خطوة واحدة بس. " +
             "ممنوع أي كلام غير JSON. ممنوع شرح. ممنوع markdown."
         val user = buildString {
             append("الهدف: ").append(goal).append("\n\n")
-            append("الشجرة (كل سطر: رقم: وصف):\n").append(tree.take(2200)).append("\n\n")
+            append("الشجرة (كل سطر: رقم: وصف):\n").append(tree.take(TREE_CHARS)).append("\n\n")
             append("الخطوات اللي عملتها: ")
             append(if (history.isEmpty()) "مفيش" else history.takeLast(6).joinToString(" | "))
             append("\n\nاختار خطوة واحدة. الأشكال المسموحة:\n")
@@ -281,18 +342,33 @@ object LocalBrain {
         }
         val prompt = if (templated.isNotBlank()) templated
         else "<|im_start|>system\n$sys<|im_end|>\n<|im_start|>user\n$user<|im_end|>\n<|im_start|>assistant\n"
-        return try {
-            withTimeout(120_000) {
-                withContext(Dispatchers.Default) { nativeGenerate(prompt, maxTokens, 4, 2048) }
-            }.also {
-                val ms = try { nativeLastMillis() } catch (e: Exception) { 0L }
-                val toks = try { nativeLastTokens() } catch (e: Exception) { 0 }
-                _state.value = _state.value.copy(lastMillis = ms, lastTokens = toks)
-                Log.i("FareekBrain", "decision ${ms}ms for $toks tokens")
-            }
-        } catch (e: Exception) {
-            ""
+        val g = generate(prompt, maxTokens)
+        return if (g.ok) g.text else ""
+    }
+
+    /** توليد نص عادي لدور في الفريق (مخطط/مبرمج/مراجع) لما يتحط عليه الدماغ المحلي. */
+    suspend fun roleText(prompt: String, maxTokens: Int = 512): String {
+        val g = generate(prompt, maxTokens)
+        if (!g.ok) {
+            throw AdapterException(
+                "الدماغ المحلي فشل (${g.stage}): ${g.error.ifBlank { "مفيش تفاصيل" }}\n" +
+                    "برومبت ${g.promptTokens} توكن، اتولّد ${g.genTokens} توكن، ${g.ms} مللي" +
+                    (if (g.truncated) "، والبرومبت اتقص عشان يدخل السياق" else "")
+            )
         }
+        return g.text
+    }
+
+    fun detailLine(): String {
+        val s = _state.value
+        if (s.lastStage.isBlank() && s.lastMillis == 0L) return "لسه مفيش محاولة"
+        val err = if (s.lastError.isNotBlank()) " • ${s.lastStage}: ${s.lastError}" else ""
+        return String.format(
+            Locale.US,
+            "برومبت %d توكن • توليد %d توكن • %d مللي%s%s",
+            s.lastPromptTokens, s.lastTokens, s.lastMillis,
+            if (s.lastTruncated) " • البرومبت اتقص" else "", err
+        )
     }
 
     suspend fun decide(goal: String, tree: String, history: List<String>): JSONObject? {

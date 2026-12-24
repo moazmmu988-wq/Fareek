@@ -47,6 +47,18 @@ object LoopRules {
 }
 
 /** قراية حكم المراجع من نصه. */
+/** هل المراجع شايف إن الخطة نفسها غلط؟ */
+object PlanVerdict {
+    private val badRe = Regex("plan\\s*[:：]\\s*bad")
+
+    fun bad(review: String): Boolean {
+        val t = review.lowercase()
+        if (badRe.containsMatchIn(t)) return true
+        if (t.contains("الخطة: غلط") || t.contains("الخطة غلط")) return true
+        return false
+    }
+}
+
 object Verdict {
     private val passRe = Regex("verdict\\s*[:：]\\s*pass")
     private val failRe = Regex("verdict\\s*[:：]\\s*fail")
