@@ -47,6 +47,12 @@ object ApiKeyStore {
         prefs(ctx).edit().putString(MODEL, value.trim()).apply()
     }
 
+    fun welcomeSeen(ctx: Context): Boolean = prefs(ctx).getBoolean("welcome_seen", false)
+
+    fun markWelcomeSeen(ctx: Context) {
+        prefs(ctx).edit().putBoolean("welcome_seen", true).apply()
+    }
+
     /** آخر 4 حروف بس، للعرض. */
     fun masked(ctx: Context): String {
         val k = key(ctx)

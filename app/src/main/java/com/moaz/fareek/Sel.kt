@@ -14,6 +14,12 @@ object Sel {
         mode = prefs(ctx).getString("${role}_mode", "") ?: ""
     ).let { if (it.mode.isBlank()) it.copy(mode = MODE_API) else it }
 
+    fun platform(ctx: Context): String = prefs(ctx).getString("platform", "auto") ?: "auto"
+
+    fun setPlatform(ctx: Context, id: String) {
+        prefs(ctx).edit().putString("platform", id).apply()
+    }
+
     fun set(ctx: Context, role: String, cfg: RoleCfg) {
         prefs(ctx).edit()
             .putString("${role}_pkg", cfg.pkg)

@@ -41,6 +41,7 @@ data class RunState(
     val plan: String = "",
     val code: String = "",
     val review: String = "",
+    val platform: String = "auto",
     val planner: RoleCfg = RoleCfg(),
     val coder: RoleCfg = RoleCfg(),
     val reviewer: RoleCfg = RoleCfg(),
@@ -69,6 +70,7 @@ object Engine {
     }
 
     fun setMaxRounds(n: Int) { _state.value = _state.value.copy(maxRounds = n.coerceIn(1, 10)) }
+    fun setPlatform(id: String) { _state.value = _state.value.copy(platform = id) }
     fun setPlanner(cfg: RoleCfg) { _state.value = _state.value.copy(planner = cfg) }
     fun setCoder(cfg: RoleCfg) { _state.value = _state.value.copy(coder = cfg) }
     fun setReviewer(cfg: RoleCfg) { _state.value = _state.value.copy(reviewer = cfg) }
@@ -248,15 +250,29 @@ object Engine {
         }
     }
 
-    private fun roleSystem(role: String): String = when (role) {
-        "المخطط" -> "انت المخطط في فريق برمجة. بتاخد المهمة وترجّع خطة قصيرة مرقّمة: الملفات، الخطوات بالترتيب، " +
-            "وأي مكتبات أو قرارات مهمة. مفيش كود، مفيش مقدمات، في حدود 10 أسطر."
-        "المبرمج" -> "انت المبرمج في فريق برمجة. بتاخد المهمة والخطة وترجّع الكود كامل وجاهز للتشغيل، " +
-            "في بلوكات كود، وكل بلوك ملف لوحده، واسم الملف قبل البلوك أو في أول سطر تعليق جواه. " +
-            "متسألش أسئلة، اختار الحل المعقول وكمّل."
-        else -> "انت المراجع في فريق برمجة. بتراجع المهمة والخطة والكود. متخترعش مشاكل. " +
-            "لو الكود شغال ومكمّل المهمة اعدّيه. في آخر ردك اكتب سطر لوحده: VERDICT: PASS أو VERDICT: FAIL، " +
-            "ولو الخطة نفسها غلط اكتب كمان سطر: PLAN: BAD. ولو FAIL اكتب المشاكل مرقّمة مع الإصلاح."
+    /** تعليمات كل دور، متخصّصة لتطوير الموبايل والويب. */
+    private fun roleSystem(role: String, platform: String): String {
+        val target = when (platform) {
+            "android" -> "المنصة: تطبيق أندرويد بـKotlin وJetpack Compose (minSdk 26)، وFirebase لو المهمة محتاجة تخزين أو دخول."
+            "web" -> "المنصة: موقع ويب بـHTML وCSS وJavaScript عادي بدون فريمورك، وFirebase (Firestore/Auth) لو المهمة محتاجة باك اند."
+            else -> "المنصة: مش محددة. لو المهمة مش واضحة، اسأل سؤال واحد قصير عن المنصة (أندرويد أم ويب) وبعدها كمّل. " +
+                "لو واضحة، افترض الأنسب وقول افتراضك في سطر."
+        }
+        return when (role) {
+            "المخطط" -> "$target\n\nانت المخطط في فريق برمجة. بتاخد المهمة وترجّع خطة عملية مرقّمة: " +
+                "اسم كل ملف هيتعمل، الخطوات بالترتيب، المكتبات والإصدارات، وأي قرار مهم (تخزين، صلاحيات، شاشات). " +
+                "لو المنصة مش واضحة اسأل سؤال واحد بس في أول سطر وبعدها اقترح الخطة للأنسب. " +
+                "مفيش كود، مفيش كلام عام، في حدود 12 سطر."
+            "المبرمج" -> "$target\n\nانت المبرمج في فريق برمجة. بتاخد المهمة والخطة وترجّع ملفات كاملة جاهزة للتشغيل. " +
+                "كل ملف في بلوك كود لوحده، واسم الملف قبل البلوك أو في أول سطر تعليق جواه. " +
+                "ممنوع placeholders زي «هنا تكمل» أو «...» أو كود ناقص: كل دالة وكل استيراد مكتوب بالكامل. " +
+                "التزم بالخطة، ولو غيّرت حاجة قول السبب في سطر واحد في الآخر."
+            else -> "$target\n\nانت المراجع في فريق برمجة. بتراجع المهمة والخطة والكود بصرامة هندسية: " +
+                "أخطاء بتوقف الترجمة أو التشغيل، استيرادات ناقصة، مراجع لدوال أو ملفات مش موجودة، " +
+                "صلاحيات ناقصة في المنيفست، ووعود API غلط. متخترعش مشاكل ومتعلّقش على التنسيق. " +
+                "في آخر ردك اكتب سطر لوحده: VERDICT: PASS أو VERDICT: FAIL، ولو الخطة نفسها غلط اكتب كمان: PLAN: BAD. " +
+                "ولو FAIL اكتب المشاكل مرقّمة، كل واحدة بمكانها والإصلاح المطلوب."
+        }
     }
 
     private fun plannerPrompt(task: String): String = buildString {

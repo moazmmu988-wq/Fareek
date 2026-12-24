@@ -139,3 +139,46 @@ fun DoneMark(modifier: Modifier = Modifier) {
         LottieAnimation(composition = composition, progress = { progress }, modifier = modifier)
     }
 }
+
+/** ترحيب أول مرة بس: الدماغ بيتكوّن والنقط بتيجي عليه. */
+@Composable
+fun WelcomeScreen(onDone: () -> Unit) {
+    val ctx = LocalContext.current
+    val reduce = remember { reduceMotion(ctx) }
+    val composition by rememberLottieComposition(LottieCompositionSpec.RawRes(R.raw.fareek_welcome))
+    val progress by animateLottieCompositionAsState(
+        composition = composition,
+        iterations = 1,
+        isPlaying = lifecycleRunning() && !reduce
+    )
+    var done by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        delay(if (reduce) 800 else 2000)
+        if (!done) {
+            done = true
+            onDone()
+        }
+    }
+    androidx.compose.foundation.layout.Column(
+        modifier = Modifier.fillMaxSize(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center
+    ) {
+        if (composition != null && !reduce) {
+            LottieAnimation(composition = composition, progress = { progress }, modifier = Modifier.size(200.dp))
+        } else {
+            StaticRobotMark(Modifier.size(130.dp))
+        }
+        androidx.compose.material3.Text(
+            "فريق",
+            color = Color(0xFF4ADE80),
+            fontSize = androidx.compose.ui.unit.TextUnit(26f, androidx.compose.ui.unit.TextUnitType.Sp)
+        )
+        androidx.compose.material3.TextButton(onClick = {
+            if (!done) {
+                done = true
+                onDone()
+            }
+        }) { androidx.compose.material3.Text("ابدأ") }
+    }
+}

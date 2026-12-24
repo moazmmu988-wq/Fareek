@@ -78,9 +78,20 @@ fun FareekApp() {
     val ctx = LocalContext.current
     var tab by remember { mutableStateOf(0) }
     var splash by remember { mutableStateOf(true) }
-    LaunchedEffect(Unit) { bootstrapSelection(ctx) }
+    var welcome by remember { mutableStateOf(!ApiKeyStore.welcomeSeen(ctx)) }
+    LaunchedEffect(Unit) {
+        bootstrapSelection(ctx)
+        Engine.setPlatform(Sel.platform(ctx))
+    }
     if (splash) {
         FareekSplash { splash = false }
+        return
+    }
+    if (welcome) {
+        WelcomeScreen(onDone = {
+            ApiKeyStore.markWelcomeSeen(ctx)
+            welcome = false
+        })
         return
     }
     Column(Modifier.fillMaxSize().padding(14.dp)) {
@@ -226,6 +237,18 @@ private fun WorkScreen() {
         )
         Spacer(Modifier.height(10.dp))
 
+        Text("المنصة", color = Dim, fontSize = 11.sp)
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf("auto" to "تلقائي", "android" to "أندرويد", "web" to "ويب").forEach { (id, label) ->
+                FilterChip(
+                    selected = state.platform == id,
+                    onClick = { Engine.setPlatform(id); Sel.setPlatform(ctx, id) },
+                    enabled = !state.running,
+                    label = { Text(label, fontSize = 11.sp) }
+                )
+            }
+        }
+        Spacer(Modifier.height(6.dp))
         RoleRow("المخطط", state.planner) { picking = "planner" }
         Spacer(Modifier.height(6.dp))
         RoleRow("المبرمج", state.coder) { picking = "coder" }
