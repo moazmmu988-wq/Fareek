@@ -137,9 +137,9 @@ fun SplashArt(modifier: Modifier = Modifier, durationMs: Int = 1500) {
         val w = size.minDimension * 0.62f
         val gap = w * 0.14f * open
         val eyeAlpha = (1f - open * 1.6f).coerceIn(0f, 1f)
-        Art.drawRobotHead(c, w, gap, eyeAlpha, 1f + open * 0.6f)
+        drawRobotHead(c, w, gap, eyeAlpha, 1f + open * 0.6f)
         if (brainIn > 0.01f) {
-            Art.drawBrain(c, size.minDimension * 0.50f, scaleFactor = 0.55f + 0.45f * brainIn, alpha = brainIn)
+            drawBrain(c, size.minDimension * 0.50f, scaleFactor = 0.55f + 0.45f * brainIn, alpha = brainIn)
         }
     }
 }
@@ -162,7 +162,7 @@ fun WelcomeArt(modifier: Modifier = Modifier) {
     Canvas(modifier) {
         val c = Offset(size.width / 2f, size.height / 2f)
         val grow = (t / 0.5f).coerceIn(0f, 1f)
-        Art.drawBrain(c, size.minDimension * 0.52f, scaleFactor = 0.5f + 0.5f * grow, alpha = grow)
+        drawBrain(c, size.minDimension * 0.52f, scaleFactor = 0.5f + 0.5f * grow, alpha = grow)
         val orbit = size.minDimension * 0.42f
         val colors = listOf(Art.NEURON_GREEN, Art.NEURON_BLUE, Art.NEURON_AMBER)
         colors.forEachIndexed { i, color ->
