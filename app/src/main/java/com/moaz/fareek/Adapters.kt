@@ -72,8 +72,15 @@ abstract class BaseAdapter : AppAdapter {
                 promptText = prompt,
                 log = log
             )
-            log("الدماغ خلّص الكتابة والإرسال")
             delay(1200)
+            val stillThere = Nodes.firstEditable()?.let { Nodes.label(it) } ?: ""
+            if (prompt.length > 24 && stillThere.contains(prompt.take(24))) {
+                throw AdapterException(
+                    "الدماغ قال خلّص، بس النص لسه في خانة الكتابة في ${displayName} — يعني الرسالة مااتبعتتش.\n" +
+                        "اقفل الدماغ المحلي وجرّب تاني، أو ابعتلي شجرة الشاشة من تاب تشخيص."
+                )
+            }
+            log("الدماغ خلّص الكتابة والإرسال")
             return
         }
 
