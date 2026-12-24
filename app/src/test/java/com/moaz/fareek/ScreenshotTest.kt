@@ -94,6 +94,20 @@ class ScreenshotTest {
         }
     }
 
+    @Test
+    fun characterCoder() = shot("character_coder", LayoutDirection.Ltr) {
+        Box(Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.Center) {
+            AgentFigure(role = AgentRole.CODER, pose = AgentPose.TYPING, phase = 0.35f, modifier = Modifier.size(320.dp))
+        }
+    }
+
+    @Test
+    fun characterReviewer() = shot("character_reviewer", LayoutDirection.Ltr) {
+        Box(Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.Center) {
+            AgentFigure(role = AgentRole.REVIEWER, pose = AgentPose.REVIEWING, phase = 0.6f, modifier = Modifier.size(320.dp))
+        }
+    }
+
     /** الشكل الكامل: الغسيل المتدرّج تحت الكروت الزجاجية والشريط، مش شاشة معزولة. */
     /** نفس تركيب التطبيق الحقيقي: نفس الحشو ونفس ترتيب الطبقات. */
     @androidx.compose.runtime.Composable

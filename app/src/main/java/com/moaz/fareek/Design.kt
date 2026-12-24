@@ -53,6 +53,25 @@ object Tokens {
         error = Color(0xFFF87171)
     )
 
+    /** أسود محايد: من غير أي مسحة زرقا في الأسطح. */
+    val Black = Palette(
+        background = Color(0xFF08090E),
+        glass = Color(0x1AFFFFFF),
+        surface = Color(0xFF16171A),
+        elevated = Color(0xFF1F2024),
+        hairline = Color(0x14FFFFFF),
+        accent = Color(0xFF2563EB),
+        accentSoft = Color(0xFF3B82F6),
+        onAccent = Color(0xFF0A0C10),
+        textPrimary = Color(0xFFEDEDEF),
+        textSecondary = Color(0xFF9A9AA1),
+        success = Color(0xFF34D399),
+        warning = Color(0xFFFBBF24),
+        warnTint = Color(0xFF232326),
+        warnInk = Color(0xFFF5C46B),
+        error = Color(0xFFF87171)
+    )
+
     /** خلفية بني دافي #271F12، اللي المستخدم دايرها. */
     val Brown = Palette(
         background = Color(0xFF271F12),
@@ -141,7 +160,12 @@ fun FareekTheme(
         "dark" -> true
         else -> isSystemInDarkTheme()
     }
-    val base = if (!dark) Tokens.Light else if (backgroundId == "brown") Tokens.Brown else Tokens.Dark
+    val base = when {
+        !dark -> Tokens.Light
+        backgroundId == "brown" -> Tokens.Brown
+        backgroundId == "black" -> Tokens.Black
+        else -> Tokens.Dark
+    }
     val accent = Tokens.accentOf(accentId)
     val palette = base.copy(accent = accent)
     val scheme = if (dark) {

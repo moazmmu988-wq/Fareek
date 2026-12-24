@@ -318,24 +318,42 @@ private fun DrawScope.drawHuman(role: AgentRole, pose: AgentPose, phase: Float) 
             )
         }
         AgentRole.CODER -> {
-            drawArc(
+            // كابوشة مرفوعة حوالين الراس: بيدي صورة ظلية مختلفة تماماً
+            drawOval(
                 color = clothDark,
-                startAngle = 198f,
-                sweepAngle = 144f,
-                useCenter = false,
-                topLeft = Offset(u * 0.5f - rx - u * 0.014f, headCy - ry - u * 0.012f),
-                size = Size(rx * 2f + u * 0.028f, ry * 2f + u * 0.010f),
-                style = Stroke(width = u * 0.026f, cap = StrokeCap.Round)
+                topLeft = Offset(u * 0.5f - rx - u * 0.020f, headCy - ry - u * 0.018f),
+                size = Size((rx + u * 0.020f) * 2f, (ry + u * 0.018f) * 2f),
+                style = Stroke(width = u * 0.030f)
+            )
+            // غرة صغيرة باينة جوه الكابوشة
+            drawArc(
+                color = Color(0xFF2E2A33),
+                startAngle = 200f,
+                sweepAngle = 140f,
+                useCenter = true,
+                topLeft = Offset(u * 0.5f - rx * 0.92f, headCy - ry * 0.98f),
+                size = Size(rx * 1.84f, ry * 0.80f)
             )
         }
         AgentRole.REVIEWER -> {
-            drawArc(
-                color = Color(0xFF3E2C22),
-                startAngle = 186f,
-                sweepAngle = 168f,
-                useCenter = true,
-                topLeft = Offset(u * 0.5f - rx, headCy - ry),
-                size = Size(rx * 2f, ry * 1.05f)
+            // شعر مفروق على الجنب
+            drawPath(
+                Path().apply {
+                    moveTo(u * 0.5f - rx, headCy - ry * 0.10f)
+                    cubicTo(
+                        u * 0.5f - rx * 0.9f, headCy - ry * 1.25f,
+                        u * 0.5f + rx * 0.85f, headCy - ry * 1.25f,
+                        u * 0.5f + rx, headCy - ry * 0.25f
+                    )
+                    lineTo(u * 0.5f + rx * 0.10f, headCy - ry * 0.55f)
+                    cubicTo(
+                        u * 0.5f - rx * 0.35f, headCy - ry * 0.70f,
+                        u * 0.5f - rx * 0.70f, headCy - ry * 0.45f,
+                        u * 0.5f - rx, headCy - ry * 0.10f
+                    )
+                    close()
+                },
+                color = Color(0xFF33251C)
             )
         }
     }
@@ -385,6 +403,21 @@ private fun DrawScope.drawHuman(role: AgentRole, pose: AgentPose, phase: Float) 
         size = Size(rx * 0.44f, ry * 0.20f),
         style = Stroke(width = u * 0.008f, cap = StrokeCap.Round)
     )
+
+    // نظارة رقيقة للمراجع: تفصيلة وش مختلفة
+    if (role == AgentRole.REVIEWER) {
+        val lensR = rx * 0.30f
+        listOf(-1f, 1f).forEach { side ->
+            val cx = u * 0.5f + side * rx * 0.40f
+            drawCircle(Color(0xFF2A2422), lensR, Offset(cx, eyeY), style = Stroke(u * 0.007f))
+        }
+        drawLine(
+            color = Color(0xFF2A2422),
+            start = Offset(u * 0.5f - rx * 0.10f, eyeY),
+            end = Offset(u * 0.5f + rx * 0.10f, eyeY),
+            strokeWidth = u * 0.007f
+        )
+    }
 
     // كلكنة الدور: شارة على الصدر
     drawCircle(accent, u * 0.016f, pt(0.500f, 0.330f))
