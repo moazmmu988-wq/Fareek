@@ -16,13 +16,15 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.PathParser
+import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.delay
+import com.moaz.fareek.Art.drawBrain
+import com.moaz.fareek.Art.drawRobotHead
 
 /**
  * كل الرسومات هنا vector بالكود (مسارات حقيقية)، عشان الأنيميشن يبقى نضيف على أي مقاس شاشة.
