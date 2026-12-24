@@ -39,15 +39,32 @@ fun AmbientBackdrop(modifier: Modifier = Modifier) {
     val drift by transition.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(durationMillis = 26000, easing = LinearEasing)),
+        animationSpec = infiniteRepeatable(tween(durationMillis = 34000, easing = LinearEasing)),
         label = "drift"
     )
 
     Canvas(modifier.fillMaxSize()) {
         // غسيل رأسي: إنديجو غامق جداً → أسود
+        val cyan = Color(0xFF22D3EE)
+        val violet = Color(0xFFA855F7)
+        // غسيل إنديجو → بنفسجي مع لمسة سيان في الركن
         drawRect(
-            brush = Brush.verticalGradient(
-                listOf(pal.accent.copy(alpha = 0.10f), Color.Transparent, Color.Transparent)
+            brush = Brush.linearGradient(
+                colors = listOf(
+                    pal.accent.copy(alpha = 0.18f),
+                    violet.copy(alpha = 0.10f),
+                    Color.Transparent
+                ),
+                start = Offset(0f, 0f),
+                end = Offset(size.width, size.height * 0.9f)
+            ),
+            size = size
+        )
+        drawRect(
+            brush = Brush.radialGradient(
+                colors = listOf(cyan.copy(alpha = 0.12f), Color.Transparent),
+                center = Offset(size.width * 0.92f, size.height * 0.04f),
+                radius = size.minDimension * 0.7f
             ),
             size = size
         )

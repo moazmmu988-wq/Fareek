@@ -22,6 +22,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -61,8 +62,9 @@ fun GlassBottomBar(selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = 
                 .fillMaxWidth()
                 .padding(horizontal = 12.dp, vertical = 8.dp)
                 .height(barHeight)
-                .clip(RoundedCornerShape(22.dp))
-                .background(pal.surface.copy(alpha = 0.58f))
+                .shadow(18.dp, RoundedCornerShape(26.dp), ambientColor = Color.Black.copy(alpha = 0.5f), spotColor = Color.Black.copy(alpha = 0.5f))
+                .clip(RoundedCornerShape(26.dp))
+                .background(pal.surface.copy(alpha = 0.42f))
         ) {
             // بلور حقيقي على 12+ (خلفية ضبابية للطبقة اللي ورا الشريط)
             if (Build.VERSION.SDK_INT >= 31) {

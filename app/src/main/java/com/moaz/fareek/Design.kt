@@ -18,6 +18,7 @@ import androidx.compose.ui.unit.sp
 /** ألوان الثيم الغامق والفاتح، ومقاسات المسافات والحواف. */
 data class Palette(
     val background: Color,
+    val glass: Color,
     val surface: Color,
     val elevated: Color,
     val hairline: Color,
@@ -33,7 +34,8 @@ data class Palette(
 
 object Tokens {
     val Dark = Palette(
-        background = Color(0xFF0A0C10),
+        background = Color(0xFF08090F),
+        glass = Color(0x1AFFFFFF),
         surface = Color(0xFF12161F),
         elevated = Color(0xFF1A2030),
         hairline = Color(0x14FFFFFF),          // 8% white
@@ -48,7 +50,8 @@ object Tokens {
     )
 
     val Light = Palette(
-        background = Color(0xFFF7F8FC),
+        background = Color(0xFFF1F3FB),
+        glass = Color(0xB3FFFFFF),
         surface = Color(0xFFFFFFFF),
         elevated = Color(0xFFF0F2F9),
         hairline = Color(0x14000000),
@@ -130,7 +133,18 @@ fun FareekTheme(
         )
     }
     CompositionLocalProvider(LocalPalette provides palette) {
-        MaterialTheme(colorScheme = scheme, typography = FareekTypography, content = content)
+        MaterialTheme(
+            colorScheme = scheme,
+            typography = FareekTypography,
+            shapes = androidx.compose.material3.Shapes(
+                extraSmall = androidx.compose.foundation.shape.RoundedCornerShape(10.dp),
+                small = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
+                medium = androidx.compose.foundation.shape.RoundedCornerShape(24.dp),
+                large = androidx.compose.foundation.shape.RoundedCornerShape(28.dp),
+                extraLarge = androidx.compose.foundation.shape.RoundedCornerShape(32.dp)
+            ),
+            content = content
+        )
     }
 }
 

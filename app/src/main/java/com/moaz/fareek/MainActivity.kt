@@ -58,7 +58,7 @@ import java.io.File
 
 // كل الألوان بقت من الپاليت (بتتغير مع الثيم ولون التمييز)
 private val Bg: Color @Composable get() = palette().background
-private val Panel: Color @Composable get() = palette().surface
+private val Panel: Color @Composable get() = palette().glass
 private val Accent: Color @Composable get() = palette().accent
 private val Blue: Color @Composable get() = palette().accentSoft
 private val Warn: Color @Composable get() = palette().warning
