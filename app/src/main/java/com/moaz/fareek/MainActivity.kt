@@ -27,7 +27,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -55,6 +62,7 @@ private val Body = Color(0xFFE2E8F0)
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        CrashGuard.install(this)
         setContent {
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                 MaterialTheme(colorScheme = darkColorScheme(primary = Accent, surface = Panel, background = Bg)) {
@@ -69,7 +77,12 @@ class MainActivity : ComponentActivity() {
 fun FareekApp() {
     val ctx = LocalContext.current
     var tab by remember { mutableStateOf(0) }
+    var splash by remember { mutableStateOf(true) }
     LaunchedEffect(Unit) { bootstrapSelection(ctx) }
+    if (splash) {
+        FareekSplash { splash = false }
+        return
+    }
     Column(Modifier.fillMaxSize().padding(14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("فريق", fontSize = 26.sp, fontWeight = FontWeight.Bold, color = Accent)
@@ -166,6 +179,8 @@ private fun WorkScreen() {
     var task by remember { mutableStateOf("") }
     var picking by remember { mutableStateOf("") }
     val logState = rememberLazyListState()
+    val focusManager = LocalFocusManager.current
+    val haptics = LocalHapticFeedback.current
 
     LaunchedEffect(state.log.size) {
         if (state.log.isNotEmpty()) logState.animateScrollToItem(state.log.size - 1)
@@ -205,7 +220,9 @@ private fun WorkScreen() {
             label = { Text("المهمة") },
             placeholder = { Text("مثال: اكتب آلة حاسبة بـ Python") },
             modifier = Modifier.fillMaxWidth().heightIn(min = 90.dp),
-            enabled = !state.running
+            enabled = !state.running,
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() })
         )
         Spacer(Modifier.height(10.dp))
 
@@ -226,18 +243,29 @@ private fun WorkScreen() {
         Spacer(Modifier.height(8.dp))
 
         if (state.running) {
-            Button(onClick = { Engine.stop() }, modifier = Modifier.fillMaxWidth(),
+            Button(onClick = {
+                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                Engine.stop()
+            }, modifier = Modifier.fillMaxWidth(),
                 colors = ButtonDefaults.buttonColors(containerColor = Red)) { Text("وقّف") }
         } else {
             Button(
-                onClick = { Engine.start(ctx, task, state.maxRounds) },
+                onClick = {
+                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                    Engine.start(ctx, task, state.maxRounds)
+                },
                 modifier = Modifier.fillMaxWidth(),
                 colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = Color(0xFF06210F))
             ) { Text("ابدأ", fontWeight = FontWeight.Bold) }
         }
 
         Spacer(Modifier.height(8.dp))
-        Text(state.status, color = if (state.phase == Phase.FAILED) Red else Blue, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (state.running) WorkingIndicator(Modifier.size(34.dp))
+            if (state.phase == Phase.DONE) DoneMark(Modifier.size(34.dp))
+            Spacer(Modifier.width(4.dp))
+            Text(state.status, color = if (state.phase == Phase.FAILED) Red else Blue, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        }
 
         if (state.plan.isNotBlank()) {
             Spacer(Modifier.height(8.dp))
@@ -369,7 +397,7 @@ private fun AppPickerDialog(
                     Text("مفيش تطبيقات ظاهرة. جرّب تاب «التطبيقات».", color = Dim, fontSize = 11.sp)
                 }
                 LazyColumn(Modifier.weight(1f)) {
-                    items(filtered) { e ->
+                    items(filtered, key = { it.pkg }) { e ->
                         Row(
                             Modifier.fillMaxWidth().clickable { onPick(e) }.padding(vertical = 7.dp),
                             verticalAlignment = Alignment.CenterVertically
@@ -420,7 +448,7 @@ private fun AppsScreen() {
         }
         if (note.isNotBlank()) Text(note, color = Accent, fontSize = 11.sp)
         LazyColumn(Modifier.fillMaxWidth().weight(1f)) {
-            items(filtered) { e ->
+            items(filtered, key = { it.pkg }) { e ->
                 Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     AppIcon(ctx, e.pkg, 34)
                     Spacer(Modifier.width(8.dp))
@@ -629,8 +657,24 @@ private fun BrainScreen() {
     val scope = rememberCoroutineScope()
     var test by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
+    var pendingDelete by remember { mutableStateOf<ModelSpec?>(null) }
 
     LaunchedEffect(Unit) { LocalBrain.refresh(ctx) }
+
+    pendingDelete?.let { spec ->
+        AlertDialog(
+            onDismissRequest = { pendingDelete = null },
+            title = { Text("تمسح ${spec.label}؟") },
+            text = { Text("الملف ${spec.fileName} (${OutputFiles.human(spec.bytes)}) هيتشال من التخزين. تقدر تنزّله تاني بعدين.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    LocalBrain.deleteModel(ctx, spec)
+                    pendingDelete = null
+                }) { Text("امسح") }
+            },
+            dismissButton = { TextButton(onClick = { pendingDelete = null }) { Text("إلغاء") } }
+        )
+    }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Card(colors = CardDefaults.cardColors(containerColor = Panel)) {
@@ -680,7 +724,7 @@ private fun BrainScreen() {
                 gotBytes = if (st.downloadingId == spec.id) st.gotBytes else 0,
                 onSelect = { LocalBrain.selectModel(ctx, spec) },
                 onDownload = { LocalBrain.download(ctx, spec) },
-                onDelete = { LocalBrain.deleteModel(ctx, spec) }
+                onDelete = { pendingDelete = spec }
             )
             Spacer(Modifier.height(6.dp))
         }
@@ -823,7 +867,7 @@ private fun AppIcon(ctx: Context, pkg: String, size: Int) {
     }
     val b = bmp
     if (b != null) {
-        Image(bitmap = b, contentDescription = null, modifier = Modifier.size(size.dp).clip(RoundedCornerShape(8.dp)))
+        Image(bitmap = b, contentDescription = pkg, modifier = Modifier.size(size.dp).clip(RoundedCornerShape(8.dp)))
     } else {
         Box(Modifier.size(size.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xFF2A3340)))
     }
