@@ -62,4 +62,8 @@
     <string name="status_done">Done: the code passed review</string>
     <string name="status_exhausted">Rounds finished and review still has notes</string>
     <string name="status_stopped">Stopped</string>
+    <string name="settings_background">Background</string>
+    <string name="bg_midnight">Midnight</string>
+    <string name="bg_black">Black</string>
+    <string name="bg_brown">Brown</string>
 </resources>

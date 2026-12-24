@@ -36,11 +36,30 @@ data class Palette(
 
 object Tokens {
     val Dark = Palette(
+        background = Color(0xFF08090E),
+        glass = Color(0x1AFFFFFF),
+        surface = Color(0xFF12161F),
+        elevated = Color(0xFF1A2030),
+        hairline = Color(0x14FFFFFF),          // 8% white
+        accent = Color(0xFF2563EB),
+        accentSoft = Color(0xFF3B82F6),
+        onAccent = Color(0xFF0A0C10),
+        textPrimary = Color(0xFFE9ECF5),
+        textSecondary = Color(0xFF8A93A8),
+        success = Color(0xFF34D399),
+        warning = Color(0xFFFBBF24),
+        warnTint = Color(0xFF232A33),   // سطح أفتح من الخلفية
+        warnInk = Color(0xFFF5C46B),
+        error = Color(0xFFF87171)
+    )
+
+    /** خلفية بني دافي #271F12، اللي المستخدم دايرها. */
+    val Brown = Palette(
         background = Color(0xFF271F12),
         glass = Color(0x1AFFFFFF),
         surface = Color(0xFF2A2318),
         elevated = Color(0xFF352C1D),
-        hairline = Color(0x14FFFFFF),          // 8% white
+        hairline = Color(0x14FFFFFF),
         accent = Color(0xFF2563EB),
         accentSoft = Color(0xFF3B82F6),
         onAccent = Color(0xFF0A0C10),
@@ -48,7 +67,7 @@ object Tokens {
         textSecondary = Color(0xFFA99C88),
         success = Color(0xFF34D399),
         warning = Color(0xFFFBBF24),
-        warnTint = Color(0xFF4A3B22),   // سطح دافي أفتح من الخلفية
+        warnTint = Color(0xFF4A3B22),
         warnInk = Color(0xFFF5C46B),
         error = Color(0xFFF87171)
     )
@@ -111,6 +130,7 @@ val FareekTypography = Typography(
 fun FareekTheme(
     themeMode: String,
     accentId: String,
+    backgroundId: String = "midnight",
     content: @Composable () -> Unit
 ) {
     val dark = when (themeMode) {
@@ -118,7 +138,7 @@ fun FareekTheme(
         "dark" -> true
         else -> isSystemInDarkTheme()
     }
-    val base = if (dark) Tokens.Dark else Tokens.Light
+    val base = if (!dark) Tokens.Light else if (backgroundId == "brown") Tokens.Brown else Tokens.Dark
     val accent = Tokens.accentOf(accentId)
     val palette = base.copy(accent = accent)
     val scheme = if (dark) {

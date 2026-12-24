@@ -43,30 +43,59 @@ fun AmbientBackdrop(modifier: Modifier = Modifier) {
         label = "drift"
     )
 
+    val bgId = UiPrefs.background(ctx)
     Canvas(modifier.fillMaxSize()) {
-        // الأساس: عيلة البني الدافي #271F12 — قاعدة، وغسيل أفتح، وركن أغمق
-        val base = Color(0xFF271F12)
+        val base = Color(0xFF08090E)
+        val warmBase = Color(0xFF271F12)
         val warmLight = Color(0xFF4A3A22)
         val deep = Color(0xFF120E08)
-        drawRect(brush = Brush.verticalGradient(listOf(base, base, deep)), size = size)
-        // غسيل دافي أفتح من فوق (بيخلق عمق بدل لون مسطّح)
-        drawRect(
-            brush = Brush.radialGradient(
-                colors = listOf(warmLight.copy(alpha = 0.55f), Color.Transparent),
-                center = Offset(size.width * 0.18f, size.height * 0.06f),
-                radius = size.minDimension * 0.95f
-            ),
-            size = size
-        )
-        // ركن أغمق تحت-يمين
-        drawRect(
-            brush = Brush.radialGradient(
-                colors = listOf(deep.copy(alpha = 0.9f), Color.Transparent),
-                center = Offset(size.width, size.height),
-                radius = size.minDimension * 0.85f
-            ),
-            size = size
-        )
+        when (bgId) {
+            "black" -> {
+                // أسود مسطّح، من غير أي غسيل
+                drawRect(color = base)
+            }
+            "brown" -> {
+                drawRect(brush = Brush.verticalGradient(listOf(warmBase, warmBase, deep)), size = size)
+                drawRect(
+                    brush = Brush.radialGradient(
+                        colors = listOf(warmLight.copy(alpha = 0.55f), Color.Transparent),
+                        center = Offset(size.width * 0.18f, size.height * 0.06f),
+                        radius = size.minDimension * 0.95f
+                    ),
+                    size = size
+                )
+                drawRect(
+                    brush = Brush.radialGradient(
+                        colors = listOf(deep.copy(alpha = 0.9f), Color.Transparent),
+                        center = Offset(size.width, size.height),
+                        radius = size.minDimension * 0.85f
+                    ),
+                    size = size
+                )
+            }
+            else -> {
+                // midnight: كحلي غامق بغسيل #12203A وتوهج تيل #1B3C4B في الركن
+                val wash = Color(0xFF12203A)
+                val teal = Color(0xFF1B3C4B)
+                drawRect(brush = Brush.verticalGradient(listOf(base, wash.copy(alpha = 0.55f), base)), size = size)
+                drawRect(
+                    brush = Brush.radialGradient(
+                        colors = listOf(teal.copy(alpha = 0.55f), Color.Transparent),
+                        center = Offset(size.width * 0.88f, size.height * 0.08f),
+                        radius = size.minDimension * 0.85f
+                    ),
+                    size = size
+                )
+                drawRect(
+                    brush = Brush.radialGradient(
+                        colors = listOf(wash.copy(alpha = 0.7f), Color.Transparent),
+                        center = Offset(size.width * 0.1f, size.height * 0.7f),
+                        radius = size.minDimension * 0.8f
+                    ),
+                    size = size
+                )
+            }
+        }
         // توهج أزرق خفيف ورا منطقة الإجراء، بيربط الأزرار بالخلفية
         drawRect(
             brush = Brush.radialGradient(

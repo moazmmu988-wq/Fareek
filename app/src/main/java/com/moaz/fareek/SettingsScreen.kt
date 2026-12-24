@@ -36,6 +36,12 @@ private data class Opt(val id: String, val labelRes: Int)
 
 private val languages = listOf(Opt("ar", R.string.lang_arabic), Opt("en", R.string.lang_english))
 private val themes = listOf(Opt("dark", R.string.theme_dark), Opt("light", R.string.theme_light), Opt("system", R.string.theme_system))
+private val backgrounds = listOf(
+    Opt("midnight", R.string.bg_midnight),
+    Opt("black", R.string.bg_black),
+    Opt("brown", R.string.bg_brown)
+)
+
 private val motions = listOf(Opt("full", R.string.motion_full), Opt("reduced", R.string.motion_reduced))
 private val platforms = listOf(Opt("android", R.string.platform_android), Opt("web", R.string.platform_web), Opt("auto", R.string.platform_auto))
 
@@ -115,6 +121,12 @@ fun SettingsScreen(onDiagnostics: () -> Unit, onChanged: () -> Unit) {
                 UiPrefs.setPlatform(ctx, id)
                 Sel.setPlatform(ctx, id)
                 Engine.setPlatform(id)
+                onChanged()
+            }
+        }
+        Section(stringResource(R.string.settings_background)) {
+            ChipRow(backgrounds, UiPrefs.background(ctx)) { id ->
+                UiPrefs.setBackground(ctx, id)
                 onChanged()
             }
         }

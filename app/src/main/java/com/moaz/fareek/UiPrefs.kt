@@ -28,6 +28,10 @@ object UiPrefs {
     fun setMotion(ctx: Context, v: String) = p(ctx).edit().putString("motion", v).apply()
     fun motionReduced(ctx: Context): Boolean = motion(ctx) == "reduced"
 
+    // background: "midnight" | "black" | "brown"
+    fun background(ctx: Context): String = p(ctx).getString("background", "midnight") ?: "midnight"
+    fun setBackground(ctx: Context, v: String) = p(ctx).edit().putString("background", v).apply()
+
     fun platform(ctx: Context): String = p(ctx).getString("platform", "auto") ?: "auto"
     fun setPlatform(ctx: Context, v: String) = p(ctx).edit().putString("platform", v).apply()
 

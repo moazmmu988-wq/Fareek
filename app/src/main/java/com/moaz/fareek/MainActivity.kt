@@ -79,13 +79,15 @@ class MainActivity : ComponentActivity() {
             var themeMode by remember { mutableStateOf(UiPrefs.theme(this)) }
             var accentId by remember { mutableStateOf(UiPrefs.accent(this)) }
             var lang by remember { mutableStateOf(UiPrefs.language(this)) }
+            var backgroundId by remember { mutableStateOf(UiPrefs.background(this)) }
             val dir = if (lang == "ar") LayoutDirection.Rtl else LayoutDirection.Ltr
-            FareekTheme(themeMode = themeMode, accentId = accentId) {
+            FareekTheme(themeMode = themeMode, accentId = accentId, backgroundId = backgroundId) {
                 CompositionLocalProvider(LocalLayoutDirection provides dir) {
                     Surface(color = palette().background, modifier = Modifier.fillMaxSize()) {
                         FareekApp(onUiChanged = {
                             themeMode = UiPrefs.theme(this)
                             accentId = UiPrefs.accent(this)
+                            backgroundId = UiPrefs.background(this)
                             val newLang = UiPrefs.language(this)
                             if (newLang != lang) {
                                 recreate()
