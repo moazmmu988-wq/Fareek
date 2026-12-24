@@ -192,8 +192,10 @@ private fun statusText(state: RunState): String {
         "done" -> R.string.status_done
         "exhausted" -> R.string.status_exhausted
         "stopped" -> R.string.status_stopped
+        "failed" -> R.string.status_failed
         else -> R.string.status_ready
     }
+    if (state.statusKey == "failed" && state.statusDetail.isNotBlank()) return state.statusDetail
     return if (state.statusRound > 0) stringResource(res, state.statusRound) else stringResource(res)
 }
 

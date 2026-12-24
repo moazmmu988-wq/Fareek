@@ -38,6 +38,7 @@ data class RunState(
     val maxRounds: Int = 3,
     val statusKey: String = "ready",
     val statusRound: Int = 0,
+    val statusDetail: String = "",
     val log: List<String> = emptyList(),
     val plan: String = "",
     val code: String = "",
@@ -167,7 +168,7 @@ object Engine {
                 val msg = e.message ?: e.javaClass.simpleName
                 log("وقفت: $msg")
                 if (code.isNotBlank()) saveFiles(appCtx, task, code)
-                _state.value = _state.value.copy(running = false, phase = Phase.FAILED, status = msg.take(160))
+                _state.value = _state.value.copy(running = false, phase = Phase.FAILED, statusKey = "failed", statusDetail = msg.take(160))
             }
         }
     }

@@ -66,4 +66,5 @@
     <string name="bg_midnight">كحلي</string>
     <string name="bg_black">أسود</string>
     <string name="bg_brown">بني</string>
+    <string name="status_failed">فشل</string>
 </resources>

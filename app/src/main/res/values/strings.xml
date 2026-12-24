@@ -66,4 +66,5 @@
     <string name="bg_midnight">Midnight</string>
     <string name="bg_black">Black</string>
     <string name="bg_brown">Brown</string>
+    <string name="status_failed">Failed</string>
 </resources>
