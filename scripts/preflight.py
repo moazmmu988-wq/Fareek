@@ -13,6 +13,7 @@ SRC = os.path.join(ROOT, "app", "src", "main", "java")
 PKG_ROOT = "com.moaz.fareek"
 
 errors, warnings = [], []
+# (الحقول بتتجمّع تحت)
 
 files = []
 for base, _, names in os.walk(SRC):
@@ -32,6 +33,28 @@ for f in files:
         for om in re.finditer(r"\bobject\s+(\w+)", text):
             obj = om.group(1)
         ext_funs.setdefault(obj, set()).add(m.group(2))
+
+
+# 5) أسماء الوسائط في copy(...) و RunState(...) لازم تكون موجودة في الكلاس.
+def _data_class_fields(text, cls):
+    m = re.search(r"data class %s\s*\((.*?)\n\)" % cls, text, re.S)
+    if not m:
+        return None
+    body = m.group(1)
+    return set(re.findall(r"val\s+(\w+)\s*:", body))
+
+_state_src = open(os.path.join(SRC, "com/moaz/fareek/Engine.kt"), encoding="utf-8").read()
+_run_fields = _data_class_fields(_state_src, "RunState")
+if _run_fields is not None:
+    for f in files:
+        text = open(f, encoding="utf-8").read()
+        for m in re.finditer(r"(?:_state\.value\.copy|state\.copy|RunState)\s*\(([^()]*)\)", text):
+            for name in re.findall(r"(\w+)\s*=", m.group(1)):
+                if name in ("it", "value") or name not in _run_fields:
+                    # copy(...) بياخد أسماء الحقول بس
+                    if name not in ("it", "value"):
+                        line = text[:m.start()].count("\n") + 1
+                        errors.append("%s:%d وسيط مش موجود في RunState: %s" % (os.path.relpath(f, ROOT), line, name))
 
 for f in files:
     rel = os.path.relpath(f, ROOT)
