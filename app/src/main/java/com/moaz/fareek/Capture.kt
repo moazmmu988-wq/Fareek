@@ -87,7 +87,7 @@ object Apps {
                 if (existing != null) {
                     out.add(existing)
                 } else {
-                    val label = try { pm.getApplicationLabel(pi.applicationInfo).toString() } catch (e: Exception) { pkg }
+                    val label = try { pi.applicationInfo?.let { pm.getApplicationLabel(it).toString() } ?: pkg } catch (e: Exception) { pkg }
                     out.add(Entry(label, pkg, false))
                 }
             }

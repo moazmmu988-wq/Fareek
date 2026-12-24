@@ -6,35 +6,15 @@ import kotlinx.coroutines.delay
 
 class AdapterException(message: String) : Exception(message)
 
-/** تخزين اسم الحزمة اليدوي لكل محوّل، عشان نغيّره من الشاشة من غير بيلد جديد. */
-object PkgOverrides {
-    private const val FILE = "fareek_prefs"
-    private fun key(id: String) = "pkg_$id"
-
-    fun get(ctx: Context, id: String): String? {
-        val v = ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).getString(key(id), null)
-        return if (v.isNullOrBlank()) null else v.trim()
-    }
-
-    fun set(ctx: Context, id: String, pkg: String) {
-        val e = ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
-        if (pkg.isBlank()) e.remove(key(id)) else e.putString(key(id), pkg.trim())
-        e.apply()
-    }
-}
-
 /**
- * محوّل لكل تطبيق. عشان تضيف تطبيق جديد: كلاس بيورّث BaseAdapter + سطر في Targets.list.
+ * محوّل لكل تطبيق. المعروفين ليهم كلماتهم الخاصة، وأي تطبيق تاني بياخد المحوّل العام.
+ * عشان تظبط تطبيق جديد: ضيفه في Adapters.known.
  */
 interface AppAdapter {
     val id: String
     val displayName: String
-    /** الحزمة الأصلية اللي المحوّل اتبنى عليها. */
-    val defaultPackage: String
-    /** false = المحوّل لسه مش متظبط على واجهة التطبيق الحقيقية. */
-    val wired: Boolean
-    /** الحزمة الفعّالة: اليدوية لو المستخدم كتبها، وإلا الأصلية. */
-    fun pkg(ctx: Context): String
+    val packageName: String
+    val known: Boolean
     fun isInstalled(ctx: Context): Boolean
     suspend fun sendPrompt(ctx: Context, prompt: String, log: (String) -> Unit)
     suspend fun awaitReply(ctx: Context, log: (String) -> Unit, timeoutMs: Long = 240_000L): String
@@ -42,33 +22,24 @@ interface AppAdapter {
 
 abstract class BaseAdapter : AppAdapter {
 
-    protected open val sendHints: List<String> = listOf("إرسال", "ارسال", "Send", "send")
-    protected open val newChatHints: List<String> = listOf("محادثة جديدة", "New chat", "جديد")
-
-    override fun pkg(ctx: Context): String = PkgOverrides.get(ctx, id) ?: defaultPackage
+    protected open val sendHints: List<String> = listOf("إرسال", "ارسال", "Send", "send", "أرسل")
+    protected open val newChatHints: List<String> = listOf("محادثة جديدة", "New chat", "جديد", "New")
 
     override fun isInstalled(ctx: Context): Boolean = try {
-        ctx.packageManager.getPackageInfo(pkg(ctx), 0)
+        ctx.packageManager.getPackageInfo(packageName, 0)
         true
     } catch (e: Exception) {
         false
     }
 
     override suspend fun sendPrompt(ctx: Context, prompt: String, log: (String) -> Unit) {
-        if (!wired) throw AdapterException("محوّل ${displayName} لسه مش موصّل. هنظبطه على شاشتك بعدين.")
         if (!FareekService.isRunning()) throw AdapterException("خدمة إمكانية الوصول مش شغالة. فعّلها من فوق.")
-
-        val target = pkg(ctx)
-        val installed = try {
-            ctx.packageManager.getPackageInfo(target, 0)
-            true
-        } catch (e: Exception) {
-            false
-        }
+        val target = packageName
+        val installed = isInstalled(ctx)
         if (!installed) {
             throw AdapterException(
-                "الحزمة $target مش متسطّبة على الموبايل، فمفيش حاجة تفتح.\n" +
-                    "افتح تاب «التطبيقات»، دوّر على ${displayName}، وخد اسم الحزمة الصح وحطه في خانة الحزمة فوق."
+                "الحزمة $target مش متسطّبة على الموبايل.\n" +
+                    "افتح تاب «التطبيقات»، دوّر على ${displayName}، وخد اسم الحزمة الصح."
             )
         }
         val launch = try {
@@ -78,13 +49,13 @@ abstract class BaseAdapter : AppAdapter {
         }
         if (launch == null) {
             throw AdapterException(
-                "الحزمة $target متسطّبة بس ملهاش شاشة تشغيل (زي التطبيقات اللي جوه تطبيق تاني).\n" +
+                "الحزمة $target متسطّبة بس ملهاش شاشة تشغيل لوحدها.\n" +
                     "افتح ${displayName} بإيدك، وبعدها ارجع لفريق ودوس ابدأ."
             )
         }
 
         log("بفتح ${displayName} • $target")
-        log("الشاشة اللي هتفتح: ${launch.component?.flattenToShortString() ?: target}")
+        log("الشاشة: ${launch.component?.flattenToShortString() ?: target}")
         try {
             ctx.startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED))
         } catch (e: Exception) {
@@ -121,9 +92,7 @@ abstract class BaseAdapter : AppAdapter {
             Nodes.firstEditable()?.let { return it }
             delay(500)
         }
-        throw AdapterException(
-            "مفيش خانة كتابة ظهرت في ${displayName}. الشاشة اللي شوفتها:\n" + Nodes.dump().take(1200)
-        )
+        throw AdapterException("مفيش خانة كتابة ظهرت في ${displayName}. اللي شوفته:\n" + Nodes.dump().take(1200))
     }
 
     protected suspend fun waitForForeground(log: (String) -> Unit, target: String, timeoutMs: Long) {
@@ -146,12 +115,12 @@ abstract class BaseAdapter : AppAdapter {
             "${displayName} مفتحش في ${timeoutMs / 1000} ثانية.\n" +
                 "الحزمة المطلوبة: $target (متسطّبة ✓)\n" +
                 "اللي قدامي دلوقتي: ${fg.ifBlank { "مش معروف" }}\n" +
-                "لو التطبيق فتح بحزمة تانية، اكتب اسم الحزمة الصح في خانة الحزمة فوق، أو خدها من تاب «التطبيقات»."
+                "لو التطبيق فتح بحزمة تانية، اختاره من قايمة التطبيقات في تاب «التطبيقات»."
         )
     }
 
     override suspend fun awaitReply(ctx: Context, log: (String) -> Unit, timeoutMs: Long): String {
-        val target = pkg(ctx)
+        val target = packageName
         val start = System.currentTimeMillis()
         var last = ""
         var stable = 0
@@ -188,35 +157,50 @@ abstract class BaseAdapter : AppAdapter {
     }
 }
 
-/** جيمناي — المحوّل المتظبط. */
-class GeminiAdapter : BaseAdapter() {
-    override val id = "gemini"
-    override val displayName = "جيمناي"
-    override val defaultPackage = "com.google.android.apps.bard"
-    override val wired = true
-    override val sendHints = listOf("إرسال", "ارسال", "Send")
-    override val newChatHints = listOf("محادثة جديدة", "New chat", "New")
+/** تطبيق معروف: كلمات أزراره متظبطة. */
+class KnownAdapter(
+    override val id: String,
+    override val displayName: String,
+    override val packageName: String,
+    override val sendHints: List<String>,
+    override val newChatHints: List<String>
+) : BaseAdapter() {
+    override val known = true
 }
 
-/** شات جيبتي — نفس الواجهة، لسه محتاج تظبيط على شاشتك. */
-class ChatGptAdapter : BaseAdapter() {
-    override val id = "chatgpt"
-    override val displayName = "شات جيبتي"
-    override val defaultPackage = "com.openai.chatgpt"
-    override val wired = false
+/** أي تطبيق تاني: نفس المحاولات الافتراضية. */
+class GenericAdapter(override val packageName: String, label: String) : BaseAdapter() {
+    override val id = "generic"
+    override val displayName = label.ifBlank { packageName }
+    override val known = false
 }
 
-/** ديب سيك — نفس الواجهة، لسه محتاج تظبيط على شاشتك. */
-class DeepSeekAdapter : BaseAdapter() {
-    override val id = "deepseek"
-    override val displayName = "ديب سيك"
-    override val defaultPackage = "com.deepseek.chat"
-    override val wired = false
-}
+object Adapters {
 
-object Targets {
-    val list: List<AppAdapter> = listOf(GeminiAdapter(), ChatGptAdapter(), DeepSeekAdapter())
-    fun byId(id: String): AppAdapter = list.first { it.id == id }
-    val coderDefault = "gemini"
-    val reviewerDefault = "chatgpt"
+    val known: List<KnownAdapter> = listOf(
+        KnownAdapter(
+            id = "gemini", displayName = "جيمناي", packageName = "com.google.android.apps.bard",
+            sendHints = listOf("إرسال", "ارسال", "Send", "أرسل"),
+            newChatHints = listOf("محادثة جديدة", "New chat", "New")
+        ),
+        KnownAdapter(
+            id = "chatgpt", displayName = "شات جيبتي", packageName = "com.openai.chatgpt",
+            sendHints = listOf("Send", "إرسال", "ارسال", "Send message", "أرسل"),
+            newChatHints = listOf("New chat", "محادثة جديدة", "Chat", "New")
+        ),
+        KnownAdapter(
+            id = "deepseek", displayName = "ديب سيك", packageName = "com.deepseek.chat",
+            sendHints = listOf("Send", "إرسال", "ارسال", "أرسل"),
+            newChatHints = listOf("New chat", "محادثة جديدة", "New")
+        )
+    )
+
+    fun knownPackages(): Set<String> = known.map { it.packageName }.toSet()
+
+    fun forPackage(pkg: String, label: String): AppAdapter {
+        val hit = known.firstOrNull { it.packageName == pkg }
+        return hit ?: GenericAdapter(pkg, label)
+    }
+
+    fun isKnown(pkg: String): Boolean = known.any { it.packageName == pkg }
 }

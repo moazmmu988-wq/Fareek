@@ -2,15 +2,14 @@ package com.moaz.fareek
 
 import android.content.Context
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.SupervisorJob
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -26,13 +25,16 @@ data class RunState(
     val log: List<String> = emptyList(),
     val code: String = "",
     val review: String = "",
-    val coderId: String = Targets.coderDefault,
-    val reviewerId: String = Targets.reviewerDefault
+    val coderPkg: String = "",
+    val coderLabel: String = "",
+    val reviewerPkg: String = "",
+    val reviewerLabel: String = "",
+    val savedReport: String = "",
+    val savedCode: String = ""
 )
 
 /**
- * الحلقة: مبرمج → مراجع → (لو فيه أخطاء) تصليح → مراجعة تانية، لحد ما يعدّي أو نخلص الجولات.
- * كل خطوة بتتكتب في اللوج عشان تشوف بيعمل إيه.
+ * الحلقة: مبرمج → مراجع → (لو فيه أخطاء) تصليح → مراجعة تانية، لحد ما يعدّي أو تخلص الجولات.
  */
 object Engine {
 
@@ -41,7 +43,6 @@ object Engine {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var job: Job? = null
-
     private val clock = SimpleDateFormat("HH:mm:ss", Locale.US)
 
     fun log(line: String) {
@@ -49,13 +50,15 @@ object Engine {
         _state.value = _state.value.copy(log = (_state.value.log + "[$stamp] $line").takeLast(400))
     }
 
-    fun setStatus(s: String) {
-        _state.value = _state.value.copy(status = s)
+    fun setMaxRounds(n: Int) { _state.value = _state.value.copy(maxRounds = n.coerceIn(1, 10)) }
+
+    fun setCoder(pkg: String, label: String) {
+        _state.value = _state.value.copy(coderPkg = pkg, coderLabel = label)
     }
 
-    fun setCoder(id: String) { _state.value = _state.value.copy(coderId = id) }
-    fun setReviewer(id: String) { _state.value = _state.value.copy(reviewerId = id) }
-    fun setMaxRounds(n: Int) { _state.value = _state.value.copy(maxRounds = n.coerceIn(1, 10)) }
+    fun setReviewer(pkg: String, label: String) {
+        _state.value = _state.value.copy(reviewerPkg = pkg, reviewerLabel = label)
+    }
 
     fun stop() {
         job?.cancel()
@@ -64,37 +67,38 @@ object Engine {
         log("وقفت")
     }
 
-    fun start(ctx: Context, task: String, coderId: String, reviewerId: String, maxRounds: Int) {
-        if (_state.value.running) return
-        val st = _state.value.copy(
-            running = true, phase = Phase.IDLE, round = 0, log = emptyList(),
-            code = "", review = "", status = "ببدأ", coderId = coderId, reviewerId = reviewerId,
-            maxRounds = maxRounds.coerceIn(1, 10)
+    fun start(ctx: Context, task: String, maxRounds: Int) {
+        val cur = _state.value
+        if (cur.running) return
+        _state.value = cur.copy(
+            running = true, phase = Phase.IDLE, round = 0, log = emptyList(), code = "",
+            review = "", status = "ببدأ", maxRounds = maxRounds.coerceIn(1, 10),
+            savedReport = "", savedCode = ""
         )
-        _state.value = st
 
         val appCtx = ctx.applicationContext
-        val coder = Targets.byId(coderId)
-        val reviewer = Targets.byId(reviewerId)
+        val coder = Adapters.forPackage(cur.coderPkg, cur.coderLabel)
+        val reviewer = Adapters.forPackage(cur.reviewerPkg, cur.reviewerLabel)
 
         job = scope.launch {
+            var code = ""
             try {
                 check(task.isNotBlank()) { "المهمة فاضية. اكتب المطلوب الأول." }
-                check(FareekService.isRunning()) { "خدمة إمكانية الوصول مش شغالة. فعّلها من زرار فوق." }
-                check(coder.wired) { "محوّل ${coder.displayName} لسه مش موصّل، اختار تطبيق تاني للمبرمج." }
-                check(reviewer.wired) { "محوّل ${reviewer.displayName} لسه مش موصّل، اختار تطبيق تاني للمراجع." }
+                check(cur.coderPkg.isNotBlank()) { "اختار التطبيق اللي هيكتب الكود." }
+                check(cur.reviewerPkg.isNotBlank()) { "اختار التطبيق اللي هيراجع." }
+                check(FareekService.isRunning()) { "خدمة إمكانية الوصول مش شغالة. فعّلها من فوق." }
                 check(coder.isInstalled(appCtx)) { "تطبيق ${coder.displayName} مش متسطّب." }
                 check(reviewer.isInstalled(appCtx)) { "تطبيق ${reviewer.displayName} مش متسطّب." }
 
                 log("المهمة: ${task.take(80)}${if (task.length > 80) "…" else ""}")
-                log("المبرمج: ${coder.displayName} • المراجع: ${reviewer.displayName} • الجولات: ${st.maxRounds}")
+                log("المبرمج: ${coder.displayName} • المراجع: ${reviewer.displayName} • الجولات: ${_state.value.maxRounds}")
 
                 var prompt = coderPrompt(task)
-                var code = ""
                 var review = ""
                 var round = 0
+                val maxRounds = _state.value.maxRounds
 
-                while (round < st.maxRounds) {
+                while (round < maxRounds) {
                     round++
                     _state.value = _state.value.copy(round = round, phase = Phase.CODING, status = "جولة $round: بكتب")
                     log("— جولة $round: ببعت للمبرمج ${coder.displayName}")
@@ -109,10 +113,11 @@ object Engine {
                     reviewer.sendPrompt(appCtx, reviewPrompt(task, code, round), ::log)
                     review = reviewer.awaitReply(appCtx, ::log)
                     _state.value = _state.value.copy(review = review)
-                    log("رأي المراجع: ${review.take(120).replace("\n", " ")}…")
+                    log("رأي المراجع: ${review.take(100).replace("\n", " ")}…")
 
                     if (passed(review)) {
                         log("المراجع عدّى الكود ✅")
+                        saveFiles(appCtx, task, code)
                         _state.value = _state.value.copy(running = false, phase = Phase.DONE, status = "خلصنا: الكود عدّى المراجعة")
                         return@launch
                     }
@@ -120,15 +125,39 @@ object Engine {
                     prompt = fixPrompt(task, code, review)
                 }
 
-                log("خلصت الجولات (${st.maxRounds}) والكود لسه مش عدّي. اقرا ملاحظات المراجع.")
+                log("خلصت الجولات ($maxRounds) والكود لسه مش عدّي.")
+                if (code.isNotBlank()) saveFiles(appCtx, task, code)
                 _state.value = _state.value.copy(running = false, phase = Phase.FAILED, status = "خلصت الجولات والمراجعة لسه فيها ملاحظات")
             } catch (c: CancellationException) {
                 throw c
             } catch (e: Exception) {
                 val msg = e.message ?: e.javaClass.simpleName
                 log("وقفت: $msg")
+                if (code.isNotBlank()) saveFiles(appCtx, task, code)
                 _state.value = _state.value.copy(running = false, phase = Phase.FAILED, status = msg.take(160))
             }
+        }
+    }
+
+    fun saveNow(ctx: Context, task: String) {
+        val code = _state.value.code
+        if (code.isBlank()) {
+            log("مفيش كود يتحفظ لسه.")
+            return
+        }
+        saveFiles(ctx.applicationContext, task, code)
+    }
+
+    private fun saveFiles(ctx: Context, task: String, code: String) {
+        try {
+            val saved = OutputFiles.save(ctx, task, code)
+            _state.value = _state.value.copy(
+                savedReport = saved.report.absolutePath,
+                savedCode = saved.code.absolutePath
+            )
+            log("اتحفظ: ${saved.code.name} و ${saved.report.name}")
+        } catch (e: Exception) {
+            log("مقدرتش أحفظ الملفات: ${e.message}")
         }
     }
 
@@ -169,7 +198,4 @@ object Engine {
         append(task.trim())
         append("\n\nصلّح كل الملاحظات وأعد الكود كامل في بلوك كود واحد.")
     }
-
-    /** للاستخدام من الواجهة: بينسخ الكود. */
-    fun finalCode(): String = _state.value.code
 }
