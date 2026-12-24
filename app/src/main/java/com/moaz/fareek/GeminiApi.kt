@@ -185,11 +185,11 @@ object GeminiApi {
         var last = ApiResult()
 
         for (idx in order) {
-            var r = generate(transport, keys[idx], model, system, user, maxTokens, timeoutMs, sleep)
+            var r = generate(transport, keys[idx], model, system, user, maxTokens, timeoutMs, 1, sleep)
             r = r.copy(keyIndex = idx, model = model)
             if (!r.ok && r.errorKind == ApiErrorKind.NOT_FOUND && model != FALLBACK_MODEL) {
                 onNote("الموديل $model مش موجود، بجرّب $FALLBACK_MODEL")
-                val alt = generate(transport, keys[idx], FALLBACK_MODEL, system, user, maxTokens, timeoutMs, sleep)
+                val alt = generate(transport, keys[idx], FALLBACK_MODEL, system, user, maxTokens, timeoutMs, 1, sleep)
                 if (alt.ok) {
                     return alt.copy(keyIndex = idx, model = FALLBACK_MODEL, note = "الموديل $model مش موجود، اشتغلت بـ$FALLBACK_MODEL")
                 }
@@ -235,6 +235,7 @@ object GeminiApi {
         user: String,
         maxTokens: Int,
         timeoutMs: Int = 90_000,
+        maxAttempts: Int = MAX_RETRIES,
         sleep: suspend (Long) -> Unit = { delay(it) }
     ): ApiResult {
         if (key.isBlank()) {
@@ -247,7 +248,8 @@ object GeminiApi {
         val started = System.currentTimeMillis()
         var attempt = 0
         var last = ApiResult()
-        while (attempt < MAX_RETRIES) {
+        val limit = maxAttempts.coerceAtLeast(1)
+        while (attempt < limit) {
             attempt++
             val resp = try {
                 transport.post(url(model, key), emptyMap(), body, timeoutMs)
@@ -274,7 +276,7 @@ object GeminiApi {
             val err = mapError(resp.code, resp.body).copy(latencyMs = elapsed, attempts = attempt)
             last = err
             val retryable = resp.code == 429 || resp.code in 500..599
-            if (!retryable || attempt >= MAX_RETRIES) return err
+            if (!retryable || attempt >= limit) return err
             sleep(1500L * attempt)
         }
         return last

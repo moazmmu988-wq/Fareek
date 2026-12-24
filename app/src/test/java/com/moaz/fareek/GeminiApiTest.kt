@@ -49,7 +49,19 @@ class GeminiApiTest {
 
     @Test fun requestEscapesQuotesAndNewlines() {
         val body = GeminiApi.buildRequest("a\"b", "سطر1\nسطر2", 10)
-        assertTrue(JSONObject(body).getString("systemInstruction").contains("a\\\"b"))
+        val sysText = JSONObject(body)
+            .getJSONObject("systemInstruction")
+            .getJSONArray("parts")
+            .getJSONObject(0)
+            .getString("text")
+        assertEquals("a\"b", sysText)
+        val userText = JSONObject(body)
+            .getJSONArray("contents")
+            .getJSONObject(0)
+            .getJSONArray("parts")
+            .getJSONObject(0)
+            .getString("text")
+        assertEquals("سطر1\nسطر2", userText)
     }
 
     @Test fun urlHasModelAndKey() {
