@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.Brush
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeSource
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -123,6 +125,7 @@ fun FareekApp(onUiChanged: () -> Unit) {
     }
 
     val pal = palette()
+    val hazeState = remember { HazeState() }
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
@@ -152,7 +155,7 @@ fun FareekApp(onUiChanged: () -> Unit) {
                 )
             }
         }
-        Box(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+        Box(Modifier.weight(1f).padding(horizontal = 12.dp).hazeSource(state = hazeState)) {
             AmbientBackdrop()
             when (tab) {
                 0 -> WorkScreen()
@@ -165,7 +168,12 @@ fun FareekApp(onUiChanged: () -> Unit) {
                 }
             }
         }
-        GlassBottomBar(selected = tab, onSelect = { tab = it; sub = 0 }, modifier = Modifier.navigationBarsPadding())
+        GlassBottomBar(
+            selected = tab,
+            onSelect = { tab = it; sub = 0 },
+            hazeState = hazeState,
+            modifier = Modifier.navigationBarsPadding()
+        )
     }
 }
 

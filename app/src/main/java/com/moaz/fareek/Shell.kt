@@ -31,6 +31,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeEffect
+import dev.chrisbanes.haze.hazeSource
 
 data class Destination(val id: Int, val labelRes: Int, val glyph: String)
 
@@ -46,7 +49,12 @@ val destinations = listOf(
  * ومؤشر واحد بيتزحلق بين الوجهات بحركة سبرينج.
  */
 @Composable
-fun GlassBottomBar(selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
+fun GlassBottomBar(
+    selected: Int,
+    onSelect: (Int) -> Unit,
+    hazeState: HazeState,
+    modifier: Modifier = Modifier
+) {
     val pal = palette()
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val barHeight = 66.dp
@@ -64,7 +72,8 @@ fun GlassBottomBar(selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = 
                 .height(barHeight)
                 .shadow(18.dp, RoundedCornerShape(26.dp), ambientColor = Color.Black.copy(alpha = 0.5f), spotColor = Color.Black.copy(alpha = 0.5f))
                 .clip(RoundedCornerShape(26.dp))
-                .background(pal.surface.copy(alpha = 0.42f))
+                .hazeEffect(state = hazeState)
+                .background(pal.surface.copy(alpha = 0.28f))
         ) {
             // بلور حقيقي على 12+ (خلفية ضبابية للطبقة اللي ورا الشريط)
             if (Build.VERSION.SDK_INT >= 31) {
