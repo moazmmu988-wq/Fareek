@@ -185,7 +185,14 @@ fun FareekTheme(
             error = palette.error
         )
     }
-    CompositionLocalProvider(LocalPalette provides palette, LocalBackgroundId provides backgroundId) {
+    // اتجاه الفقرة بيتبع أول حرف قوي، فالجملة الإنجليزية بتفضل LTR جوه واجهة عربية
+    val baseStyle = androidx.compose.material3.LocalTextStyle.current
+    CompositionLocalProvider(
+        LocalPalette provides palette,
+        LocalBackgroundId provides backgroundId,
+        androidx.compose.material3.LocalTextStyle provides
+            baseStyle.copy(textDirection = androidx.compose.ui.text.style.TextDirection.Content)
+    ) {
         MaterialTheme(
             colorScheme = scheme,
             typography = FareekTypography,

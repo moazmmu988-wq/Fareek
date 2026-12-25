@@ -12,6 +12,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.LayoutDirection
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -106,6 +109,33 @@ class ScreenshotTest {
         Box(Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.Center) {
             AgentFigure(role = AgentRole.REVIEWER, pose = AgentPose.REVIEWING, phase = 0.6f, modifier = Modifier.size(320.dp))
         }
+    }
+
+
+    /** قياس فعلي: بند الحدود عشان نعرف مين اللي بيعدّي عرض الشاشة في RTL. */
+    @Test
+    fun rtlBounds() {
+        compose.setContent {
+            FareekTheme(themeMode = "dark", accentId = "blue", backgroundId = "midnight") {
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                    Surface(color = palette().background, modifier = Modifier.fillMaxSize()) {
+                        Column(Modifier.fillMaxSize()) {
+                            Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp)) {
+                                AmbientBackdrop()
+                                WorkScreen()
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        val root = compose.onRoot().getUnclippedBoundsInRoot()
+        val work = compose.onNodeWithTag("work_root").getUnclippedBoundsInRoot()
+        val card = compose.onAllNodesWithTag("role_card")[0].getUnclippedBoundsInRoot()
+        println("BOUNDS root=$root")
+        println("BOUNDS work=$work")
+        println("BOUNDS card=$card")
+        println("BOUNDS widthDp=${root.width} cardRight=${card.right} workRight=${work.right}")
     }
 
     /** الشكل الكامل: الغسيل المتدرّج تحت الكروت الزجاجية والشريط، مش شاشة معزولة. */

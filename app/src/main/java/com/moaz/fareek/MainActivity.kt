@@ -36,6 +36,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.foundation.text.KeyboardActions
@@ -234,11 +235,31 @@ private fun ServiceBanner() {
 }
 
 @Composable
-private fun RoleRow(title: String, cfg: RoleCfg, onChange: () -> Unit) {
+private fun RoleRow(
+    title: String,
+    cfg: RoleCfg,
+    role: AgentRole,
+    active: Boolean,
+    phase: Float,
+    onChange: () -> Unit
+) {
     val ctx = LocalContext.current
-    Card(colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth()) {
+    Card(colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth().testTag("role_card")) {
         Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (cfg.mode == MODE_API) {
+            // شخصية الوكيل بدل الأيقونة: نفس الرسمة اللي بتتحرك
+            Box(Modifier.size(52.dp), contentAlignment = Alignment.Center) {
+                AgentFigure(
+                    role = role,
+                    pose = if (!active) AgentPose.IDLE else when (role) {
+                        AgentRole.PLANNER -> AgentPose.THINKING
+                        AgentRole.CODER -> AgentPose.TYPING
+                        AgentRole.REVIEWER -> AgentPose.REVIEWING
+                    },
+                    phase = phase,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
+            if (false) {
                 Box(
                     Modifier.size(34.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xFF1B2A3A)),
                     contentAlignment = Alignment.Center
@@ -306,7 +327,7 @@ internal fun WorkScreen() {
         )
     }
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).testTag("work_root")) {
         ServiceBanner()
         Spacer(Modifier.height(10.dp))
 
@@ -338,11 +359,20 @@ internal fun WorkScreen() {
             }
         }
         Spacer(Modifier.height(6.dp))
-        RoleRow(stringResource(R.string.role_planner), state.planner) { picking = "planner" }
+        RoleRow(
+            stringResource(R.string.role_planner), state.planner, AgentRole.PLANNER,
+            active = state.phase == Phase.PLANNING, phase = charPhase
+        ) { picking = "planner" }
         Spacer(Modifier.height(6.dp))
-        RoleRow(stringResource(R.string.role_coder), state.coder) { picking = "coder" }
+        RoleRow(
+            stringResource(R.string.role_coder), state.coder, AgentRole.CODER,
+            active = state.phase == Phase.CODING, phase = charPhase
+        ) { picking = "coder" }
         Spacer(Modifier.height(6.dp))
-        RoleRow(stringResource(R.string.role_reviewer), state.reviewer) { picking = "reviewer" }
+        RoleRow(
+            stringResource(R.string.role_reviewer), state.reviewer, AgentRole.REVIEWER,
+            active = state.phase == Phase.REVIEWING, phase = charPhase
+        ) { picking = "reviewer" }
         Spacer(Modifier.height(6.dp))
 
         Row(verticalAlignment = Alignment.CenterVertically) {
