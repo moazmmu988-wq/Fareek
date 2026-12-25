@@ -135,7 +135,12 @@ class ScreenshotTest {
         println("BOUNDS root=$root")
         println("BOUNDS work=$work")
         println("BOUNDS card=$card")
-        println("BOUNDS rootWidthDp=${root.right - root.left} cardLeft=${card.left} cardRight=${card.right} workLeft=${work.left} workRight=${work.right} cardWidthDp=${card.right - card.left}")
+        val line = "rootW=${root.right - root.left} cardL=${card.left} cardR=${card.right} " +
+            "workL=${work.left} workR=${work.right} cardW=${card.right - card.left} rootR=${root.right}"
+        println("BOUNDS $line")
+        val f = java.io.File("build/screenshots/bounds.txt")
+        f.parentFile?.mkdirs()
+        f.appendText(line + "\n")
     }
 
     /** الشكل الكامل: الغسيل المتدرّج تحت الكروت الزجاجية والشريط، مش شاشة معزولة. */
