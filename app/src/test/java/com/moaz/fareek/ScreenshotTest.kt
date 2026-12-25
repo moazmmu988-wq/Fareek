@@ -135,7 +135,7 @@ class ScreenshotTest {
         println("BOUNDS root=$root")
         println("BOUNDS work=$work")
         println("BOUNDS card=$card")
-        println("BOUNDS widthDp=${root.width} cardRight=${card.right} workRight=${work.right}")
+        println("BOUNDS rootWidthDp=${root.right - root.left} cardLeft=${card.left} cardRight=${card.right} workLeft=${work.left} workRight=${work.right} cardWidthDp=${card.right - card.left}")
     }
 
     /** الشكل الكامل: الغسيل المتدرّج تحت الكروت الزجاجية والشريط، مش شاشة معزولة. */
