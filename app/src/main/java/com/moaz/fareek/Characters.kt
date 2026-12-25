@@ -254,8 +254,30 @@ private fun DrawScope.drawHuman(role: AgentRole, pose: AgentPose, phase: Float) 
         AgentPose.TYPING -> {
             val tap = sin(t * 3f) * 0.008f
             val tap2 = sin(t * 3f + PI.toFloat()) * 0.008f
-            arm(shoulderL, pt(0.336f, 0.392f), pt(0.400f, 0.458f + tap))
-            arm(shoulderR, pt(0.664f, 0.392f), pt(0.600f, 0.458f + tap2))
+            // كيبورد صغير تحت الإيدين عشان الوضع يبان كتابة
+            drawRoundRect(
+                color = Color(0xFF3A3F48),
+                topLeft = Offset(u * 0.320f, top + u * 0.500f),
+                size = Size(u * 0.360f, u * 0.070f),
+                cornerRadius = CornerRadius(u * 0.012f)
+            )
+            drawRoundRect(
+                color = Ink,
+                topLeft = Offset(u * 0.320f, top + u * 0.500f),
+                size = Size(u * 0.360f, u * 0.070f),
+                cornerRadius = CornerRadius(u * 0.012f),
+                style = Stroke(u * 0.006f)
+            )
+            repeat(3) { r ->
+                drawLine(
+                    color = Color(0xFF5B616B),
+                    start = Offset(u * 0.335f, top + u * (0.516f + r * 0.016f)),
+                    end = Offset(u * 0.665f, top + u * (0.516f + r * 0.016f)),
+                    strokeWidth = u * 0.004f
+                )
+            }
+            arm(shoulderL, pt(0.336f, 0.392f), pt(0.408f, 0.492f + tap))
+            arm(shoulderR, pt(0.664f, 0.392f), pt(0.592f, 0.492f + tap2))
         }
         AgentPose.REVIEWING -> {
             arm(shoulderL, pt(0.336f, 0.396f), pt(0.428f, 0.412f))
