@@ -42,7 +42,10 @@ class ScreenshotTest {
         compose.setContent {
             FareekTheme(themeMode = "dark", accentId = "blue", backgroundId = backgroundId) {
                 CompositionLocalProvider(LocalLayoutDirection provides dir) {
-                    Surface(color = palette().background, modifier = Modifier.fillMaxSize()) { content() }
+                    Surface(color = palette().background, modifier = Modifier.fillMaxSize()) {
+                        // نفس حشو التطبيق (12dp) عشان الفريم المعزول يطابق الشاشة الحقيقية
+                        Box(Modifier.fillMaxSize().padding(horizontal = 12.dp)) { content() }
+                    }
                 }
             }
         }
