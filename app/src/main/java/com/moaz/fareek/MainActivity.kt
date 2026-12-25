@@ -264,14 +264,16 @@ private fun RoleRow(
                     modifier = Modifier.fillMaxSize()
                 )
             }
-            if (cfg.mode == MODE_BRAIN) {
-                Box(
-                    Modifier.size(34.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xFF12281C)),
-                    contentAlignment = Alignment.Center
-                ) { Text("🧠", fontSize = 16.sp) }
-            } else if (cfg.pkg.isNotBlank()) AppIcon(ctx, cfg.pkg, 34) else Box(
-                Modifier.size(34.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xFF2A3340))
-            )
+            // أيقونة التطبيق بتظهر بس لما الدور مربوط بتطبيق
+            if (cfg.mode == MODE_APP) {
+                if (cfg.pkg.isNotBlank()) {
+                    AppIcon(ctx, cfg.pkg, 34)
+                } else {
+                    Box(
+                        Modifier.size(34.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xFF2A3340))
+                    )
+                }
+            }
             Spacer(Modifier.width(8.dp))
             Column(Modifier.weight(1f)) {
                 Text(title, color = Dim, fontSize = 10.sp)
