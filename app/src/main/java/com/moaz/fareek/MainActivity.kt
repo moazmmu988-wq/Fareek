@@ -8,6 +8,11 @@ import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -293,6 +298,16 @@ internal fun WorkScreen() {
     val logState = rememberLazyListState()
     val focusManager = LocalFocusManager.current
     val haptics = LocalHapticFeedback.current
+    // حركة واحدة بتغذي كل الشخصيات: تنفّس، رمش، وضرب الصوابع
+    val reduceMotion = remember { UiPrefs.motionReduced(ctx) }
+    val agentTransition = rememberInfiniteTransition(label = "agents")
+    val charPhase by agentTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(durationMillis = 7000, easing = LinearEasing)),
+        label = "charPhase"
+    )
+    val phaseValue = if (reduceMotion) 0.15f else charPhase
 
     LaunchedEffect(state.log.size) {
         if (state.log.isNotEmpty()) logState.animateScrollToItem(state.log.size - 1)
@@ -356,17 +371,17 @@ internal fun WorkScreen() {
         Spacer(Modifier.height(6.dp))
         RoleRow(
             stringResource(R.string.role_planner), state.planner, AgentRole.PLANNER,
-            active = state.phase == Phase.PLANNING, phase = charPhase
+            active = state.phase == Phase.PLANNING, phase = phaseValue
         ) { picking = "planner" }
         Spacer(Modifier.height(6.dp))
         RoleRow(
             stringResource(R.string.role_coder), state.coder, AgentRole.CODER,
-            active = state.phase == Phase.CODING, phase = charPhase
+            active = state.phase == Phase.CODING, phase = phaseValue
         ) { picking = "coder" }
         Spacer(Modifier.height(6.dp))
         RoleRow(
             stringResource(R.string.role_reviewer), state.reviewer, AgentRole.REVIEWER,
-            active = state.phase == Phase.REVIEWING, phase = charPhase
+            active = state.phase == Phase.REVIEWING, phase = phaseValue
         ) { picking = "reviewer" }
         Spacer(Modifier.height(6.dp))
 
