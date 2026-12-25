@@ -259,12 +259,7 @@ private fun RoleRow(
                     modifier = Modifier.fillMaxSize()
                 )
             }
-            if (false) {
-                Box(
-                    Modifier.size(34.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xFF1B2A3A)),
-                    contentAlignment = Alignment.Center
-                ) { Text("G", fontSize = 16.sp, color = Blue, fontWeight = FontWeight.Bold) }
-            } else if (cfg.mode == MODE_BRAIN) {
+            if (cfg.mode == MODE_BRAIN) {
                 Box(
                     Modifier.size(34.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xFF12281C)),
                     contentAlignment = Alignment.Center
